@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ketapel Balon</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;background:#123c52;color:#123040;line-height:1.4;min-height:100vh}
+#app{max-width:760px;margin:0 auto;padding:10px}
+.card{background:#fffdf4;border-radius:20px;padding:18px;box-shadow:0 10px 28px #0006}
+.center{text-align:center}.big{font-size:3.2rem;line-height:1.25}.muted{color:#52707e;font-size:.9rem}
+h1{font-size:2.1rem;line-height:1.2}p{margin:8px 0}
+button,input{font:inherit}
+button{cursor:pointer;min-height:46px;padding:9px 14px;border-radius:14px;border:2px solid #d9e3dc;background:#fff;color:#123040;font-weight:bold}
+button:focus-visible,input:focus-visible{outline:3px solid #e8590c;outline-offset:2px}
+.primary{display:block;width:100%;margin-top:12px;background:#ffd43b;border-color:#e0ac00;font-size:1.1rem}
+input{width:100%;padding:11px;border-radius:12px;border:2px solid #d9e3dc;margin-bottom:8px}
+.pilihan{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin:8px 0}
+.pilihan button[aria-pressed=true]{background:#123040;color:#fff}
+.hud{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#fff;font-weight:bold;margin-bottom:8px}
+.hud button{min-height:38px;padding:3px 10px}
+.pemain{display:flex;gap:6px;flex-wrap:wrap}.pemain span{padding:4px 10px;border-radius:99px;background:#ffffff22}
+.pemain span.giliran{background:#ffd43b;color:#123040}
+.soal{background:#fffdf4;border-radius:14px;padding:10px 14px;font-weight:bold;font-size:clamp(1rem,4.2vw,1.25rem);margin-bottom:8px}
+.soal small{display:block;color:#52707e;font-size:.8rem}
+.arena{position:relative}
+canvas{display:block;width:100%;border-radius:18px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.tutup{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:#0006;border-radius:18px;overflow:auto}
+.tutup[hidden]{display:none}
+.tutup .card{max-width:420px;width:100%;margin:auto}
+</style>
+</head>
+<body>
+<main id="app"><noscript><div class="card">Aktifkan JavaScript untuk bermain.</div></noscript></main>
+<script>
+/* ============ PENGATURAN GURU (boleh diubah) ============ */
+const KONFIG = { soalPerLevel: 4 };  // pakai angka genap agar duel adil
+/* Soal buatan sendiri. lokasi = kelompok materi 0–3
+   {kelas:4, lokasi:0, tanya:"...", benar:"12", salah:["10","11","14"], bahas:"..."} */
+const SOAL_GURU = [];
+
+/* ================= ALAT BANTU ================= */
+const acak = (a,b) => a + Math.floor(Math.random()*(b-a+1));
+const pilih = arr => arr[acak(0,arr.length-1)];
+function kocok(arr){const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=acak(0,i);[a[i],a[j]]=[a[j],a[i]];}return a;}
+const fpb = (a,b) => b ? fpb(b,a%b) : a;
+const kpk = (a,b) => a*b/fpb(a,b);
+const fmt = n => n.toLocaleString('id-ID',{maximumFractionDigits:2});
+const rp = n => 'Rp' + fmt(n);
+const pecahan = (a,b) => { const g=fpb(a,b); a/=g; b/=g; return b===1 ? String(a) : a+'/'+b; };
+
+/* Soal dengan jawaban angka: pengecoh dibuat otomatis, unik, dan tidak negatif (kecuali diizinkan) */
+function angka(tanya,jawab,bahas,petunjuk,opsi={}){
+  const {tampil=fmt, langkah=1, pengecoh=[], negatif=false} = opsi;
+  const benar = tampil(jawab), set = new Set();
+  const tambah = v => { v=Math.round(v*100)/100; if((negatif||v>=0) && tampil(v)!==benar) set.add(tampil(v)); };
+  kocok(pengecoh).forEach(v => { if(set.size<3) tambah(v); });
+  for(let i=0; set.size<3 && i<200; i++) tambah(jawab + pilih([-1,1])*acak(1,5)*langkah);
+  for(let k=1; set.size<3; k++) tambah(jawab + k*langkah);
+  return {tanya,benar,salah:[...set].slice(0,3),bahas,petunjuk};
+}
+/* Soal dengan jawaban pecahan: pengecoh tidak boleh bernilai sama */
+function soalPecahan(tanya,a,b,bahas,petunjuk){
+  const nilai=new Set([(a/b).toFixed(6)]), salah=[];
+  const calon=kocok([[a+1,b],[a,b+1],[a-1,b],[a,b+2],[a+2,b],[b,a+b],[a+1,b+2],[a+3,b],[a,b+3],[a+1,b+1]]);
+  for(const [x,y] of calon){
+    if(x<=0||y<=0) continue;
+    const v=(x/y).toFixed(6);
+    if(!nilai.has(v)){nilai.add(v);salah.push(pecahan(x,y));}
+    if(salah.length===3) break;
+  }
+  return {tanya,benar:pecahan(a,b),salah,bahas,petunjuk};
+}
+
+/* ================= BANK SOAL OTOMATIS =================
+   BANK[kelas][lokasi] = daftar pembuat soal */
+const BANK = {
+4:[
+ [ ()=>{const a=acak(12,48),b=acak(3,9);return angka(`Rak buku berisi ${b} baris. Tiap baris ada ${a} buku. Berapa jumlah semua buku?`,a*b,`${b} × ${a} = ${a*b} buku.`,'Gunakan perkalian.',{pengecoh:[a*b+b,a*b-b,a+b]});},
+   ()=>{const b=acak(3,9),h=acak(12,35);return angka(`${b*h} buku dibagi sama banyak ke ${b} rak. Berapa buku di tiap rak?`,h,`${b*h} : ${b} = ${h} buku.`,'Gunakan pembagian.');},
+   ()=>{const a=acak(1200,4800),b=acak(1100,4500);return angka(`Hasil dari ${fmt(a)} + ${fmt(b)} adalah …`,a+b,`${fmt(a)} + ${fmt(b)} = ${fmt(a+b)}.`,'Jumlahkan mulai dari satuan.',{langkah:10,pengecoh:[a+b+100,a+b-100,a+b+1000]});},
+   ()=>{const s=acak(3,15),d=acak(3,9),n=[s,s+d,s+2*d,s+3*d];return angka(`Kode rak: ${n.join(', ')}, … Angka berikutnya adalah …`,s+4*d,`Setiap angka bertambah ${d}, jadi ${n[3]} + ${d} = ${s+4*d}.`,'Cari selisih dua angka yang berdekatan.');} ],
+ [ ()=>{const a=acak(3,9)*500,b=acak(2,6)*500,u=pilih([10000,20000]);return angka(`Dina membeli roti ${rp(a)} dan susu ${rp(b)}. Ia membayar ${rp(u)}. Berapa kembaliannya?`,u-a-b,`${rp(u)} − (${rp(a)} + ${rp(b)}) = ${rp(u-a-b)}.`,'Jumlahkan harga belanja dulu.',{tampil:rp,langkah:500});},
+   ()=>{const n=acak(3,8),h=acak(3,12)*500;return angka(`Harga 1 pensil ${rp(h)}. Berapa harga ${n} pensil?`,n*h,`${n} × ${rp(h)} = ${rp(n*h)}.`,'Kalikan harga dengan banyak pensil.',{tampil:rp,langkah:500});},
+   ()=>{const p=acak(4,9),t=acak(5,12),s=acak(1,p-1);return angka(`Ibu kantin punya ${t} kotak berisi ${p} kue. Sebanyak ${s} kue sudah terjual. Berapa sisa kue?`,t*p-s,`(${t} × ${p}) − ${s} = ${t*p-s} kue.`,'Hitung semua kue, lalu kurangi yang terjual.');} ],
+ [ ()=>{const [a,b]=pilih([[1,2],[1,3],[2,3],[1,4],[3,4],[2,5],[3,5]]),k=acak(2,5);return angka(`Isi titik-titik: ${a}/${b} = …/${b*k}`,a*k,`Penyebut dikali ${k}, maka pembilang juga: ${a} × ${k} = ${a*k}.`,`${b} dikali berapa agar menjadi ${b*k}?`);},
+   ()=>{const d=pilih([5,7,9,11]),a=acak(1,d-2),b=acak(1,d-1-a);return soalPecahan(`Hasil dari ${a}/${d} + ${b}/${d} adalah …`,a+b,d,`Penyebutnya sama, jadi jumlahkan pembilang: (${a} + ${b})/${d} = ${pecahan(a+b,d)}.`,'Penyebut yang sama tidak ikut dijumlahkan.');},
+   ()=>{const b=pilih([3,4,5,6]),a=acak(1,b-1),h=acak(3,9);return angka(`Berapa ${a}/${b} dari ${b*h} tabung reaksi?`,a*h,`${b*h} : ${b} = ${h}, lalu ${h} × ${a} = ${a*h}.`,'Bagi dengan penyebut, kalikan dengan pembilang.');} ],
+ [ ()=>{const p=acak(8,25),l=acak(3,p-1);return angka(`Taman persegi panjang panjangnya ${p} m dan lebarnya ${l} m. Berapa kelilingnya (m)?`,2*(p+l),`Keliling = 2 × (${p} + ${l}) = ${2*(p+l)} m.`,'Keliling = 2 × (panjang + lebar).',{pengecoh:[p*l,p+l]});},
+   ()=>{const p=acak(8,20),l=acak(3,7);return angka(`Kolam persegi panjang berukuran ${p} m × ${l} m. Berapa luasnya (m²)?`,p*l,`Luas = ${p} × ${l} = ${p*l} m².`,'Luas = panjang × lebar.',{pengecoh:[2*(p+l),p+l]});},
+   ()=>{const s=acak(5,25);return angka(`Keliling petak bunga berbentuk persegi adalah ${4*s} m. Berapa panjang sisinya (m)?`,s,`Sisi = ${4*s} : 4 = ${s} m.`,'Persegi punya 4 sisi yang sama panjang.');} ]
+],
+5:[
+ [ ()=>{const [a,b]=pilih([[4,6],[6,8],[8,12],[9,12],[10,15],[12,18],[6,10]]);return angka(`Lampu A menyala tiap ${a} detik dan lampu B tiap ${b} detik. Jika baru menyala bersama, berapa detik lagi keduanya menyala bersama?`,kpk(a,b),`KPK dari ${a} dan ${b} adalah ${kpk(a,b)}.`,'Cari KPK.',{pengecoh:[a*b,a+b,fpb(a,b)]});},
+   ()=>{const g=pilih([4,6,8,9,12]),[x,y]=pilih([[2,3],[3,4],[3,5],[4,5]]);return angka(`FPB dari ${g*x} dan ${g*y} adalah …`,g,`Faktor persekutuan terbesar dari ${g*x} dan ${g*y} adalah ${g}.`,'Tulis semua faktor kedua bilangan.',{pengecoh:[Math.floor(g/2),g*2,kpk(g*x,g*y)]});},
+   ()=>{const a=acak(15,60),b=acak(6,15),c=acak(3,9);return angka(`Hasil dari ${a} + ${b} × ${c} adalah …`,a+b*c,`Kalikan dulu: ${b} × ${c} = ${b*c}. Lalu ${a} + ${b*c} = ${a+b*c}.`,'Perkalian dikerjakan sebelum penjumlahan.',{pengecoh:[(a+b)*c]});} ],
+ [ ()=>{const a=acak(11,89)/10,b=acak(11,89)/10,j=Math.round((a+b)*10)/10;return angka(`Berat tepung ${fmt(a)} kg dan gula ${fmt(b)} kg. Berapa berat keduanya (kg)?`,j,`${fmt(a)} + ${fmt(b)} = ${fmt(j)} kg.`,'Luruskan tanda koma.',{langkah:0.1,pengecoh:[j+1,j-1]});},
+   ()=>{const n=acak(3,8),h=acak(4,16)*500;return angka(`${n} gelas jus harganya ${rp(n*h)}. Berapa harga ${n+2} gelas jus?`,(n+2)*h,`1 gelas = ${rp(h)}. Jadi ${n+2} gelas = ${rp((n+2)*h)}.`,'Cari harga 1 gelas dulu.',{tampil:rp,langkah:500});},
+   ()=>{const j=acak(2,5),v=acak(3,8)*10;return angka(`Mobil pengantar makanan menempuh ${j*v} km dalam ${j} jam. Berapa kecepatannya (km/jam)?`,v,`Kecepatan = jarak : waktu = ${j*v} : ${j} = ${v} km/jam.`,'Kecepatan = jarak : waktu.',{langkah:5});} ],
+ [ ()=>{const [b,d]=pilih([[2,3],[3,4],[2,5],[4,5],[3,5],[4,6]]),a=acak(1,b-1),c=acak(1,d-1),m=kpk(b,d),n=a*m/b+c*m/d;return soalPecahan(`Hasil dari ${a}/${b} + ${c}/${d} adalah …`,n,m,`Samakan penyebut menjadi ${m}: ${a*m/b}/${m} + ${c*m/d}/${m} = ${pecahan(n,m)}.`,'Samakan penyebut dengan KPK.');},
+   ()=>{const [a,b]=pilih([[1,2],[1,4],[3,4],[1,5],[2,5],[3,5],[4,5]]),v=a/b;return angka(`Bentuk desimal dari ${a}/${b} adalah …`,v,`${a}/${b} = ${Math.round(v*100)}/100 = ${fmt(v)}.`,'Ubah penyebut menjadi 10 atau 100.',{langkah:0.05,pengecoh:[(a*10+b)/100,v+0.1]});},
+   ()=>{const [b,d]=pilih([[2,3],[3,4],[2,5],[4,7],[3,5]]),a=acak(1,b-1),c=acak(1,d-1);return soalPecahan(`Hasil dari ${a}/${b} × ${c}/${d} adalah …`,a*c,b*d,`Pembilang × pembilang dan penyebut × penyebut: ${a*c}/${b*d}${fpb(a*c,b*d)>1?' = '+pecahan(a*c,b*d):''}.`,'Tidak perlu menyamakan penyebut.');} ],
+ [ ()=>{const s=acak(3,12);return angka(`Peti berbentuk kubus memiliki rusuk ${s} cm. Berapa volumenya (cm³)?`,s**3,`Volume = ${s} × ${s} × ${s} = ${fmt(s**3)} cm³.`,'Volume kubus = rusuk × rusuk × rusuk.',{pengecoh:[6*s*s,3*s,s*s]});},
+   ()=>{const p=acak(6,15),l=acak(3,8),t=acak(2,7);return angka(`Akuarium berbentuk balok berukuran ${p} dm × ${l} dm × ${t} dm. Berapa liter air jika terisi penuh?`,p*l*t,`${p} × ${l} × ${t} = ${p*l*t} dm³ = ${p*l*t} liter.`,'1 dm³ = 1 liter.',{langkah:l,pengecoh:[p+l+t,p*l]});},
+   ()=>{const a=acak(3,12)*2,t=acak(4,15);return angka(`Bendera segitiga memiliki alas ${a} cm dan tinggi ${t} cm. Berapa luasnya (cm²)?`,a*t/2,`Luas = ½ × ${a} × ${t} = ${a*t/2} cm².`,'Luas segitiga = ½ × alas × tinggi.',{pengecoh:[a*t,a+t]});} ]
+],
+6:[
+ [ ()=>{const a=acak(3,15),b=acak(a+2,30);return angka(`Hasil dari ${a} − ${b} adalah …`,a-b,`Karena ${b} lebih besar dari ${a}, hasilnya negatif: ${a-b}.`,'Bayangkan garis bilangan.',{negatif:true,pengecoh:[b-a,-(a+b),a+b]});},
+   ()=>{const a=acak(3,12),b=acak(3,12),c=acak(2,20);return angka(`Hasil dari (−${a}) × ${b} + ${c} adalah …`,-a*b+c,`(−${a}) × ${b} = −${a*b}, lalu −${a*b} + ${c} = ${fmt(c-a*b)}.`,'Negatif × positif = negatif.',{negatif:true,pengecoh:[a*b+c,-a*b-c]});},
+   ()=>{const a=acak(5,15),b=acak(2,9);return angka(`Hasil dari ${a}² − ${b}² adalah …`,a*a-b*b,`${a*a} − ${b*b} = ${a*a-b*b}.`,'Kuadrat berarti dikali dirinya sendiri.',{negatif:true,pengecoh:[(a-b)**2,2*a-2*b]});} ],
+ [ ()=>{const d=pilih([10,20,25,30,40,50]),h=acak(2,12)*10000,j=h*(100-d)/100;return angka(`Harga tas ${rp(h)}, mendapat diskon ${d}%. Berapa harga yang harus dibayar?`,j,`Diskon = ${d}% × ${rp(h)} = ${rp(h-j)}. Bayar ${rp(j)}.`,'Hitung potongannya, lalu kurangi dari harga awal.',{tampil:rp,langkah:1000,pengecoh:[h-j,h-d*100]});},
+   ()=>{const [x,y]=pilih([[2,3],[3,4],[3,5],[4,7],[5,6]]),k=acak(3,9);return angka(`Perbandingan donat cokelat dan donat keju ${x} : ${y}. Jika donat cokelat ada ${x*k}, berapa donat keju?`,y*k,`1 bagian = ${x*k} : ${x} = ${k}. Donat keju = ${y} × ${k} = ${y*k}.`,'Cari nilai 1 bagian.');},
+   ()=>{const r=acak(70,90),d=acak(1,6),e=acak(1,6),n=[r-d,r+e,r+d,r-e,r];return angka(`Nilai 5 anak: ${n.join(', ')}. Berapa rata-ratanya?`,r,`Jumlah nilai ${r*5} dibagi 5 = ${r}.`,'Rata-rata = jumlah data : banyak data.');} ],
+ [ ()=>{const p=pilih([10,20,25,40,50,75]),n=acak(2,12)*20;return angka(`${p}% dari ${n} mL larutan adalah … mL`,p*n/100,`${p}/100 × ${n} = ${p*n/100} mL.`,'Persen berarti per seratus.',{langkah:5});},
+   ()=>{const [a,b]=pilih([[3,4],[2,3],[4,5],[5,6],[3,8]]),[c,d]=pilih([[1,2],[2,5],[3,7],[1,4]]);return soalPecahan(`Hasil dari ${a}/${b} : ${c}/${d} adalah …`,a*d,b*c,`Balik pecahan kedua lalu kalikan: ${a}/${b} × ${d}/${c} = ${pecahan(a*d,b*c)}.`,'Membagi pecahan = mengalikan dengan kebalikannya.');},
+   ()=>{const s=pilih([100,200,500,1000]),c=acak(3,12),km=c*s/1000;return angka(`Skala peta 1 : ${fmt(s*100)}. Jarak pada peta ${c} cm. Berapa jarak sebenarnya (km)?`,km,`${c} × ${fmt(s*100)} = ${fmt(c*s*100)} cm = ${fmt(km)} km.`,'1 km = 100.000 cm.',{langkah:km>=3?1:0.1,pengecoh:[km*10,km/10]});} ],
+ [ ()=>{const r=pilih([7,14,21,28]);return angka(`Air mancur bundar berjari-jari ${r} m. Berapa kelilingnya (m)? (π = 22/7)`,44*r/7,`K = 2 × 22/7 × ${r} = ${44*r/7} m.`,'K = 2 × π × r.',{langkah:11,pengecoh:[22*r/7,22*r*r/7]});},
+   ()=>{const r=pilih([7,14,21]);return angka(`Kolam lingkaran berjari-jari ${r} m. Berapa luasnya (m²)? (π = 22/7)`,22*r*r/7,`L = 22/7 × ${r} × ${r} = ${fmt(22*r*r/7)} m².`,'L = π × r × r.',{langkah:22,pengecoh:[44*r/7,88*r*r/7]});},
+   ()=>{const r=pilih([7,14]),t=acak(5,15),v=22*r*r*t/7;return angka(`Tabung air berjari-jari ${r} dm dan tinggi ${t} dm. Berapa volumenya (dm³)? (π = 22/7)`,v,`V = 22/7 × ${r} × ${r} × ${t} = ${fmt(v)} dm³.`,'Volume tabung = luas alas × tinggi.',{langkah:154,pengecoh:[44*r*t/7,v*2]});} ]
+]};
+
+
+/* ============ DATA ============ */
+const LEVEL = [
+ {nama:'Padang Rumput',info:'Balon diam. Pelajari cara membidik!',gerak:0,angin:0,titik:26,langit:['#8fd8ff','#e4f7ff'],tanah:'#5cb85c'},
+ {nama:'Senja Berayun',info:'Balon bergoyang. Pilih saat yang tepat!',gerak:1,angin:0,titik:18,langit:['#ffb37b','#ffe9c7'],tanah:'#7a9e48'},
+ {nama:'Malam Berangin',info:'Ada angin! Lihat arah panah sebelum menembak.',gerak:.6,angin:1,titik:14,langit:['#27346b','#6d79b5'],tanah:'#2f6b4f'}
+];
+const WARNA=['#ff6b6b','#ffa94d','#b197fc','#4dabf7'];
+const app=document.getElementById('app'), $=s=>app.querySelector(s);
+const aman=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let G={kelas:4,duel:false,nama:['',''],layar:'menu'}, A=null, raf=0, suara=true, audio=null;
+
+function bunyi(nada){
+  if(!suara)return;
+  try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();
+    nada.forEach((f,i)=>{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.09;
+      o.frequency.value=f;g.gain.setValueAtTime(.09,t);g.gain.exponentialRampToValueAtTime(.001,t+.14);
+      o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+.15);});}catch(e){}
+}
+const rekor=k=>{try{return Number(localStorage.getItem('ketapel-rekor-'+k))||0;}catch(e){return 0;}};
+const simpan=(k,v)=>{try{localStorage.setItem('ketapel-rekor-'+k,v);}catch(e){}};
+function layar(nama,html){cancelAnimationFrame(raf);G.layar=nama;app.innerHTML=html;window.scrollTo(0,0);}
+
+function menu(){
+  A=null;
+  const isian=i=>`<input id="n${i}" maxlength="12" aria-label="Nama pemain ${i+1}" placeholder="${G.duel?'Nama pemain '+(i+1):'Tulis namamu'}" value="${aman(G.nama[i])}">`;
+  layar('menu',`<div class="card center"><div class="big">🎈</div><h1>Ketapel Balon</h1>
+  <p>Hitung jawabannya, bidik, lalu pecahkan balon yang benar!</p>
+  <div class="pilihan"><button data-m="0" aria-pressed="${!G.duel}">👤 1 Pemain</button><button data-m="1" aria-pressed="${G.duel}">⚔️ Duel 2 Pemain</button></div>
+  <div class="pilihan">${[4,5,6].map(k=>`<button data-k="${k}" aria-pressed="${G.kelas===k}">Kelas ${k}</button>`).join('')}</div>
+  ${isian(0)}${G.duel?isian(1):`<p class="muted">Rekor Kelas ${G.kelas}: ${rekor(G.kelas)} poin</p>`}
+  <button class="primary" id="mulai">Mulai Main</button>
+  <p class="muted"><b>HP / mouse:</b> sentuh layar, tarik ke arah <b>berlawanan</b> dari sasaran, lalu lepas.<br><b>Keyboard:</b> ← → arah, ↑ ↓ kekuatan, Spasi tembak.<br>Peluru tidak terbatas. Makin sedikit tembakan, makin besar bonusnya.${G.duel?'<br>Duel: pemain bergantian di tiap soal.':''}</p></div>`);
+  const ingat=()=>{[0,1].forEach(i=>{const e=$('#n'+i);if(e)G.nama[i]=e.value;});};
+  app.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{ingat();G.duel=b.dataset.m==='1';menu();});
+  app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{ingat();G.kelas=+b.dataset.k;menu();});
+  $('#mulai').onclick=()=>{ingat();mulai();};
+}
+function mulai(){
+  const pemain=(G.duel?[0,1]:[0]).map(i=>({nama:G.nama[i].trim()||(G.duel?'Pemain '+(i+1):'Cilik'),skor:0,jitu:0,beruntun:0}));
+  Object.assign(G,{pemain,nomor:0,rekap:[],pakai:new Set(),guruPakai:new Set(),teksPakai:new Set()});
+  main();
+}
+const total=()=>LEVEL.length*KONFIG.soalPerLevel;
+const lvl=()=>Math.floor(G.nomor/KONFIG.soalPerLevel);
+const giliran=()=>G.pemain[G.nomor%G.pemain.length];
+function ambilSoal(){
+  const m=Math.floor(G.nomor/G.pemain.length)%4;
+  const guru=SOAL_GURU.find(s=>s.kelas===G.kelas&&s.lokasi===m&&!G.guruPakai.has(s));
+  if(guru){G.guruPakai.add(guru);return guru;}
+  const daftar=BANK[G.kelas][m];
+  let sisa=daftar.map((_,i)=>i).filter(i=>!G.pakai.has(m+'-'+i));
+  if(!sisa.length){daftar.forEach((_,i)=>G.pakai.delete(m+'-'+i));sisa=daftar.map((_,i)=>i);}
+  const i=pilih(sisa);G.pakai.add(m+'-'+i);
+  let s,n=0;do{s=daftar[i]();}while(G.teksPakai.has(s.tanya)&&++n<20);
+  G.teksPakai.add(s.tanya);return s;
+}
+
+/* ============ ARENA ============ */
+function main(){
+  layar('main',`<div class="hud"><div class="pemain" id="pemain"></div><span><button id="suara" aria-label="Suara">${suara?'🔊':'🔇'}</button> <button id="keluar">Menu</button></span></div>
+  <div class="soal" aria-live="polite"><small id="info"></small><span id="tanya"></span></div>
+  <div class="arena"><canvas aria-label="Arena ketapel balon"></canvas><div class="tutup" id="tutup" hidden></div></div>`);
+  const cv=$('canvas');
+  A={cv,c:cv.getContext('2d'),w:0,h:0,t:0,balon:[],peluru:null,tarik:null,awal:null,bidik:{sudut:0,kuat:.75},pakaiKunci:false,serpih:[],pesan:'',lamaPesan:0,angin:0,aktif:false,tembakan:0,salah:0};
+  $('#suara').onclick=e=>{suara=!suara;e.currentTarget.textContent=suara?'🔊':'🔇';};
+  $('#keluar').onclick=e=>{const b=e.currentTarget;if(b.dataset.yakin)menu();else{b.dataset.yakin=1;b.textContent='Yakin keluar?';}};
+  cv.onpointerdown=e=>{if(!A.aktif||A.peluru)return;try{cv.setPointerCapture(e.pointerId);}catch(x){}A.awal={x:e.clientX,y:e.clientY};A.tarik={x:0,y:0};A.pakaiKunci=false;};
+  cv.onpointermove=e=>{if(!A.awal)return;let x=e.clientX-A.awal.x,y=e.clientY-A.awal.y;const L=tarikMaks(),d=Math.hypot(x,y);if(d>L){x*=L/d;y*=L/d;}A.tarik={x,y};};
+  cv.onpointerup=()=>{if(!A.awal)return;const t=A.tarik;A.awal=A.tarik=null;
+    if(t.y>12)tembak(kecepatan(t));else if(Math.hypot(t.x,t.y)>12)tulis('Tarik ke arah bawah, lalu lepas');};
+  cv.onpointercancel=()=>{A.awal=A.tarik=null;};
+  siapkanSoal();
+  if(G.nomor%KONFIG.soalPerLevel===0)kartuLevel();
+  let lalu=performance.now();
+  const putar=kini=>{if(G.layar!=='main')return;const dt=Math.min(.05,Math.max(0,(kini-lalu)/1000));lalu=kini;ubah(dt);lukis();raf=requestAnimationFrame(putar);};
+  raf=requestAnimationFrame(putar);
+}
+function hud(){$('#pemain').innerHTML=G.pemain.map(p=>`<span class="${G.duel&&p===giliran()?'giliran':''}">${aman(p.nama)} ⭐${p.skor}</span>`).join('');}
+function siapkanSoal(){
+  const L=LEVEL[lvl()];
+  A.soal=ambilSoal();A.salah=0;A.tembakan=0;A.peluru=null;A.tarik=A.awal=null;A.aktif=true;
+  A.angin=L.angin?pilih([-1,1])*(.5+Math.random()*.5):0;
+  A.balon=kocok([A.soal.benar,...A.soal.salah]).map((teks,i)=>({teks,i,benar:teks===A.soal.benar,hidup:true,x:0,y:0,r:0}));
+  $('#info').textContent=`Level ${lvl()+1}: ${L.nama} · Soal ${G.nomor+1}/${total()}${G.duel?' · Giliran '+giliran().nama:''}`;
+  $('#tanya').textContent=A.soal.tanya;
+  $('#tutup').hidden=true;hud();ukur();
+}
+function kartuLevel(){
+  A.aktif=false;const L=LEVEL[lvl()],t=$('#tutup');t.hidden=false;
+  t.innerHTML=`<div class="card center"><h2>Level ${lvl()+1}: ${L.nama}</h2><p>${L.info}</p><button class="primary" id="siap">Siap! 🎯</button></div>`;
+  $('#siap').onclick=()=>{t.hidden=true;A.aktif=true;};
+}
+function ukur(){
+  if(G.layar!=='main'||!A)return;
+  const w=A.cv.parentNode.clientWidth, atas=A.cv.getBoundingClientRect().top+scrollY;
+  const h=Math.round(Math.max(340,Math.min(innerHeight-atas-10,w*1.6,600))),d=Math.min(2,devicePixelRatio||1);
+  A.w=w;A.h=h;A.cv.width=w*d;A.cv.height=h*d;A.cv.style.height=h+'px';A.c.setTransform(d,0,0,d,0,0);
+  A.peluru=null;A.awal=A.tarik=null;aturBalon();
+}
+function aturBalon(){
+  const lebar=A.w>=560, r=Math.max(30,Math.min(lebar?52:44,A.w*.125,A.h*.085));
+  const pos=lebar?[[.14,.30],[.38,.17],[.62,.17],[.86,.30]]:[[.16,.38],[.35,.15],[.65,.15],[.84,.38]];
+  const L=LEVEL[lvl()];
+  A.balon.forEach(b=>{b.r=r;
+    b.x=pos[b.i][0]*A.w+(L.gerak?Math.sin(A.t*1.3+b.i*1.7)*A.w*.025*L.gerak:0);
+    b.y=pos[b.i][1]*A.h+10+Math.sin(A.t*(L.gerak?1.8:1.1)+b.i*2)*(L.gerak?A.h*.035*L.gerak:3);});
+}
+const asal=()=>({x:A.w/2,y:A.h-126});
+const tarikMaks=()=>Math.min(110,A.h*.22);
+const gravitasi=()=>A.h*1.5;
+const vMaks=()=>Math.sqrt(2*gravitasi()*A.h);
+const percepatanAngin=()=>A.angin*A.w*.28;
+function kecepatan(t){const k=vMaks()/tarikMaks();return {x:-t.x*k,y:-t.y*k};}
+function kunciKeTarik(){const L=tarikMaks()*A.bidik.kuat;return {x:-Math.sin(A.bidik.sudut)*L,y:Math.cos(A.bidik.sudut)*L};}
+function tembak(v){
+  if(!A.aktif||A.peluru)return;
+  const o=asal();A.peluru={x:o.x,y:o.y,vx:v.x,vy:v.y,umur:0};A.tembakan++;bunyi([260,390]);
+}
+function langkah(p,dt){p.vx+=percepatanAngin()*dt;p.vy+=gravitasi()*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;}
+function tulis(t){A.pesan=t;A.lamaPesan=1.6;}
+function letus(b){for(let i=0;i<22;i++){const a=Math.random()*6.3,s=60+Math.random()*220;A.serpih.push({x:b.x,y:b.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,hidup:.8,warna:pilih(WARNA)});}}
+function ubah(dt){
+  A.t+=dt;A.lamaPesan-=dt;aturBalon();
+  A.serpih.forEach(s=>{s.hidup-=dt;s.vy+=300*dt;s.x+=s.vx*dt;s.y+=s.vy*dt;});A.serpih=A.serpih.filter(s=>s.hidup>0);
+  const p=A.peluru;if(!p)return;
+  for(let i=0;i<6&&A.peluru;i++){
+    const s=dt/6;langkah(p,s);p.umur+=s;
+    const kena=A.balon.find(b=>b.hidup&&Math.hypot(b.x-p.x,b.y-p.y)<b.r+8);
+    if(kena){A.peluru=null;kena.hidup=false;letus(kena);kena.benar?menang():keliru(kena);}
+    else if(p.y>A.h+20||p.x<-60||p.x>A.w+60||p.umur>6){A.peluru=null;tulis('Meleset! Coba lagi');}
+  }
+}
+function keliru(b){
+  A.salah++;giliran().beruntun=0;bunyi([200,140]);tulis(`${b.teks} belum tepat. Hitung lagi!`);
+  if(A.salah===1&&!G.rekap.includes(A.soal))G.rekap.push(A.soal);
+  if(A.salah>=2&&A.soal.petunjuk)$('#info').textContent='💡 '+A.soal.petunjuk;
+}
+function menang(){
+  A.aktif=false;bunyi([523,659,784,1047]);
+  const p=giliran(), dasar=[100,60,30,10][Math.min(A.salah,3)];
+  const jitu=A.tembakan===1, bonus=jitu?50:A.tembakan===2?25:0;
+  p.beruntun=A.salah?0:p.beruntun+1;
+  const combo=p.beruntun>1?Math.min(p.beruntun-1,5)*10:0;
+  p.skor+=dasar+bonus+combo;if(!A.salah)p.jitu++;hud();
+  const soalIni=G.nomor;
+  setTimeout(()=>{
+    if(G.layar!=='main'||G.nomor!==soalIni)return;
+    const habis=G.nomor+1>=total(),t=$('#tutup');t.hidden=false;
+    t.innerHTML=`<div class="card center"><h2>${jitu?'🎯 Tembakan jitu!':'🎉 Benar!'}</h2>
+    <p><b>+${dasar+bonus+combo} poin</b> untuk ${aman(p.nama)}${bonus?`<br>Bonus bidikan +${bonus}`:''}${combo?`<br>🔥 Beruntun +${combo}`:''}</p>
+    <p>${aman(A.soal.bahas||'Jawaban: '+A.soal.benar)}</p><button class="primary" id="lanjut">${habis?'Lihat hasil 🏆':'Lanjut ➜'}</button></div>`;
+    $('#lanjut').onclick=()=>{if(habis)return selesai();G.nomor++;A.serpih=[];A.lamaPesan=0;siapkanSoal();if(G.nomor%KONFIG.soalPerLevel===0)kartuLevel();};
+  },650);
+}
+
+/* ============ GAMBAR ============ */
+function bulat(c,x,y,r,w){c.fillStyle=w;c.beginPath();c.arc(x,y,r,0,7);c.fill();}
+function garis(c,titik,w,tebal){c.strokeStyle=w;c.lineWidth=tebal;c.lineCap='round';c.beginPath();titik.forEach((q,i)=>c[i?'lineTo':'moveTo'](q[0],q[1]));c.stroke();}
+function lukis(){
+  const {c,w,h}=A,n=lvl(),L=LEVEL[n],o=asal();
+  const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,L.langit[0]);g.addColorStop(1,L.langit[1]);c.fillStyle=g;c.fillRect(0,0,w,h);
+  if(n===2)for(let i=0;i<30;i++)bulat(c,(i*137)%w,(i*71)%(h*.6),1.3,'#fff');
+  else for(let i=0;i<3;i++){const x=((A.t*8+i*w*.4)%(w+120))-60,y=h*(.5+i*.07);[[0,0,20],[22,-8,25],[46,0,18]].forEach(a=>bulat(c,x+a[0],y+a[1],a[2],'#ffffff88'));}
+  c.fillStyle=L.tanah;c.beginPath();c.ellipse(w/2,h+40,w*.85,100,0,0,7);c.fill();
+  A.balon.forEach(b=>{
+    if(!b.hidup)return;
+    garis(c,[[b.x,b.y+b.r],[b.x+Math.sin(A.t*2+b.i)*6,b.y+b.r+26]],'#0006',1.5);
+    bulat(c,b.x,b.y,b.r,WARNA[b.i]);bulat(c,b.x-b.r*.4,b.y-b.r*.45,b.r*.17,'#ffffff99');
+    let f=b.r*.5;c.font=`bold ${f}px sans-serif`;
+    while(c.measureText(b.teks).width>b.r*1.75&&f>11){f--;c.font=`bold ${f}px sans-serif`;}
+    c.textAlign='center';c.textBaseline='middle';c.lineWidth=4;c.lineJoin='round';c.strokeStyle='#fff';c.strokeText(b.teks,b.x,b.y);c.fillStyle='#123040';c.fillText(b.teks,b.x,b.y);
+  });
+  const t=A.tarik||(A.pakaiKunci?kunciKeTarik():null);
+  const batu=A.peluru?null:{x:o.x+(t?t.x:0),y:o.y+(t?t.y:0)};
+  garis(c,[[o.x,o.y+72],[o.x,o.y+30],[o.x-26,o.y-4]],'#8b5a2b',10);garis(c,[[o.x,o.y+30],[o.x+26,o.y-4]],'#8b5a2b',10);
+  if(batu)garis(c,[[o.x-26,o.y-4],[batu.x,batu.y],[o.x+26,o.y-4]],'#c92a2a',4);
+  if(batu)bulat(c,batu.x,batu.y,10,'#495057');
+  if(t&&t.y>12&&A.aktif&&!A.peluru){
+    const v=kecepatan(t),p={x:o.x,y:o.y,vx:v.x,vy:v.y};
+    for(let i=1;i<=L.titik;i++){for(let j=0;j<3;j++)langkah(p,.012);bulat(c,p.x,p.y,3.2-i/L.titik*1.8,n===2?'#fff':'#123040');}
+  }
+  if(A.peluru)bulat(c,A.peluru.x,A.peluru.y,10,n===2?'#ffe066':'#343a40');
+  A.serpih.forEach(s=>bulat(c,s.x,s.y,4*s.hidup+1,s.warna));
+  c.textAlign='center';c.textBaseline='middle';c.font='bold 15px sans-serif';
+  if(A.angin){const kuat=Math.abs(A.angin)>.75?'kencang':'sedang';c.fillStyle='#fff';c.fillText(A.angin>0?`💨 Angin ${kuat} ➜`:`⬅ Angin ${kuat} 💨`,w/2,h*.56);}
+  if(A.lamaPesan>0){const lp=Math.min(w-16,c.measureText(A.pesan).width+28);c.fillStyle='#000a';c.fillRect(w/2-lp/2,h*.62-17,lp,34);c.fillStyle='#fff';c.fillText(A.pesan,w/2,h*.62,w-30);}
+}
+function selesai(){
+  const per=total()/G.pemain.length;bunyi([523,659,784,1047,784,1047]);
+  let kepala,isi;
+  if(G.duel){
+    const [a,b]=G.pemain;
+    kepala=a.skor===b.skor?'Seri! 🤝':`${aman((a.skor>b.skor?a:b).nama)} Menang!`;
+    isi=G.pemain.map(p=>`<h2>${aman(p.nama)}: ${p.skor} poin</h2><p class="muted">Benar tanpa salah balon: ${p.jitu} dari ${per}</p>`).join('');
+  }else{
+    const p=G.pemain[0],bintang=p.jitu/per>=.9?3:p.jitu/per>=.65?2:1,baru=p.skor>rekor(G.kelas);if(baru)simpan(G.kelas,p.skor);
+    kepala='Semua Level Selesai!';
+    isi=`<div class="big" aria-label="${bintang} bintang">${'⭐'.repeat(bintang)}</div><h2>${aman(p.nama)}: ${p.skor} poin</h2><p>Benar tanpa salah balon: ${p.jitu} dari ${per}</p>${baru?'<p><b>🎉 Rekor baru!</b></p>':''}`;
+  }
+  layar('selesai',`<div class="card center"><div class="big">🏆</div><h1>${kepala}</h1>${isi}<button class="primary" id="lagi">Main lagi</button><p><button id="ke-menu">Menu utama</button></p>
+  ${G.rekap.length?`<hr><p><b>📝 Ayo pelajari lagi</b></p>${G.rekap.map(q=>`<p>${aman(q.tanya)}<br><span class="muted">${aman(q.bahas||'Jawaban: '+q.benar)}</span></p>`).join('')}`:''}</div>`);
+  $('#lagi').onclick=mulai;$('#ke-menu').onclick=menu;
+}
+addEventListener('keydown',e=>{
+  if(G.layar!=='main'||!A.aktif||e.ctrlKey||e.metaKey||e.altKey||e.target.tagName==='BUTTON')return;
+  const b=A.bidik,batas=(v,a,z)=>Math.min(z,Math.max(a,v));
+  if(e.key.startsWith('Arrow')){e.preventDefault();A.pakaiKunci=true;
+    if(e.key==='ArrowLeft')b.sudut=batas(b.sudut-.025,-1.2,1.2);
+    if(e.key==='ArrowRight')b.sudut=batas(b.sudut+.025,-1.2,1.2);
+    if(e.key==='ArrowUp')b.kuat=batas(b.kuat+.02,.3,1);
+    if(e.key==='ArrowDown')b.kuat=batas(b.kuat-.02,.3,1);}
+  if(e.code==='Space'){e.preventDefault();if(!e.repeat){if(A.pakaiKunci)tembak(kecepatan(kunciKeTarik()));else A.pakaiKunci=true;}}
+});
+addEventListener('resize',ukur);
+menu();
+</script>
+</body>
+</html>
