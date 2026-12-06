@@ -1,0 +1,33 @@
+# Portal Game Edukasi Kelas 1–6
+
+## Isi folder
+- `index.html`: halaman utama untuk memilih kelas 1–6.
+- `kelas/`: halaman khusus setiap kelas.
+- `mapel/kelas-X/`: halaman daftar game per mata pelajaran.
+- `games/kelas-X/nama-mapel/`: tempat file game HTML.
+
+## Cara menambahkan game HTML
+1. Buka folder `games/kelas-5/matematika/` (contoh).
+2. Salin file game HTML ke folder tersebut.
+3. Ubah nama file, misalnya menjadi `pecahan.html`.
+4. Buka `mapel/kelas-5/matematika.html`.
+5. Salin salah satu blok kartu game yang sudah ada, lalu ubah judul dan alamat tautannya menjadi:
+   `../../games/kelas-5/matematika/pecahan.html`
+6. Sesuaikan teks dan judul sesuai game.
+
+Jika ingin mengganti game contoh yang sudah ada, cukup timpa file `game-1.html`, `game-2.html`, atau `game-3.html` dengan kode game HTML milik Anda. Pastikan file HTML game tersebut lengkap dan dapat berjalan sendiri.
+
+## Cara melihat portal di komputer
+Buka `index.html` dengan browser. Untuk uji lokal sederhana, semua tautan antarfile akan bekerja karena memakai alamat relatif.
+
+## Cara menerbitkan menjadi satu link
+Pilihan mudah: GitHub Pages.
+1. Buat akun atau masuk ke https://github.com
+2. Buat repository baru, misalnya `portal-game`.
+3. Unggah seluruh isi folder ini (bukan hanya file index.html).
+4. Buka Settings > Pages.
+5. Pada bagian Build and deployment, pilih Deploy from a branch.
+6. Pilih branch `main` dan folder `/root`, lalu Save.
+7. Tunggu proses publikasi. GitHub akan memberikan alamat website, misalnya `https://nama-akun.github.io/portal-game/`.
+
+Catatan: nama akun dan alamat contoh harus diganti dengan milik Anda. Jika menggunakan GitHub Pages, file HTML dan aset akan dapat diakses publik.

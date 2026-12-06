@@ -1,0 +1,11 @@
+PORTAL GAME EDUKASI KELAS 1–6
+
+MULAI:
+- Buka index.html untuk melihat halaman utama.
+- Buka panduan.html untuk panduan pengelolaan.
+- Baca PETUNJUK.txt untuk langkah publikasi GitHub Pages.
+- Baca assets/PETUNJUK-LOGO.txt untuk menambahkan logo sekolah.
+
+PENTING:
+Semua file HTML game diletakkan pada folder games/kelas-X/nama-mapel/.
+Untuk menampilkan game di menu, tautannya juga harus ditambahkan pada halaman mapel/kelas-X/nama-mapel.html.
