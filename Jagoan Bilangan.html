@@ -1,0 +1,1031 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Jagoan Bilangan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;700;800&display=swap">
+<style>
+/* Konsep: halaman buku kotak-kotak matematika. Beranda berisi papan nilai tempat dan daftar misi, saat bermain satu kartu soal bergaya stiker. */
+:root{
+  --paper:#f1f6fc; --grid:#d3e2f3; --ink:#13244b; --muted:#485a82;
+  --card:#ffffff; --soft:#e6eefb; --edge:#13244b; --shadow:#13244b;
+  --accent:#2a58e6; --on-accent:#ffffff; --hi:#ffe066; --on-hi:#13244b;
+  --ok:#146c43; --ok-bg:#d8f4e4; --bad:#a82a28; --bad-bg:#fde0de;
+  --f-display:'Baloo 2','Trebuchet MS',system-ui,sans-serif;
+  --f-body:'Nunito',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#0c1630; --grid:#17284f; --ink:#e8eefc; --muted:#a3b3da;
+    --card:#13224a; --soft:#1b2d5c; --edge:#7f9be0; --shadow:#050b1c;
+    --accent:#8cabff; --on-accent:#0c1630; --hi:#f5cf47; --on-hi:#13244b;
+    --ok:#6fe0a4; --ok-bg:#123a29; --bad:#ff9a95; --bad-bg:#4a1d26;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0c1630; --grid:#17284f; --ink:#e8eefc; --muted:#a3b3da;
+  --card:#13224a; --soft:#1b2d5c; --edge:#7f9be0; --shadow:#050b1c;
+  --accent:#8cabff; --on-accent:#0c1630; --hi:#f5cf47; --on-hi:#13244b;
+  --ok:#6fe0a4; --ok-bg:#123a29; --bad:#ff9a95; --bad-bg:#4a1d26;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background-color:var(--paper);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:28px 28px;
+  color:var(--ink);
+  font:600 16px/1.5 var(--f-body);
+  padding-block:22px 48px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  min-height:100%;
+}
+.wrap{max-width:880px;margin:0 auto}
+h1,h2,h3,p{margin:0}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+
+/* ---------- Komponen umum ---------- */
+.card{background:var(--card);border:2px solid var(--edge);border-radius:16px;box-shadow:5px 5px 0 var(--shadow)}
+.kicker{font-size:.78rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.btn{
+  min-height:44px;padding:9px 18px;border:2px solid var(--edge);border-radius:12px;
+  background:var(--card);color:var(--ink);font-weight:800;cursor:pointer;
+  box-shadow:3px 3px 0 var(--shadow);transition:transform .08s,box-shadow .08s;
+}
+.btn:hover:not(:disabled){transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--shadow)}
+.btn:active:not(:disabled){transform:translate(2px,2px);box-shadow:1px 1px 0 var(--shadow)}
+.btn.primary{background:var(--accent);color:var(--on-accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.btn.small{min-height:36px;padding:5px 12px;font-size:.9rem}
+.actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:16px}
+
+/* ---------- Papan nilai tempat ---------- */
+.pvt{display:grid;grid-template-columns:repeat(var(--cols,5),minmax(0,1fr));border:2px solid var(--edge);border-radius:12px;background:var(--card);overflow:hidden;box-shadow:4px 4px 0 var(--shadow)}
+.pv{padding:8px 2px 6px;text-align:center;display:flex;flex-direction:column;gap:2px;justify-content:space-between}
+.pv+.pv{border-left:2px solid var(--edge)}
+.pvn{font-size:.62rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);line-height:1.15;min-height:2.3em;display:flex;align-items:center;justify-content:center;padding:0 2px}
+.pvd{font:800 clamp(1.7rem,7vw,2.4rem)/1.1 var(--f-display);min-height:1.1em}
+.pv.hl{background:var(--hi);color:var(--on-hi)}
+.pv.hl .pvn{color:var(--on-hi)}
+
+/* ---------- Beranda ---------- */
+.hero{display:flex;flex-direction:column;gap:14px;margin-bottom:28px}
+h1{font:800 clamp(2.6rem,10vw,4.4rem)/.95 var(--f-display);letter-spacing:-.01em}
+.mark{display:inline-block;background:var(--hi);color:var(--on-hi);padding:0 .18em;border-radius:.12em;transform:rotate(-2deg)}
+.lead{max-width:60ch;color:var(--muted);font-size:1.05rem}
+.pvcap{font-size:.9rem;color:var(--muted)}
+.total{display:inline-flex;align-items:center;gap:8px;font-weight:800;align-self:flex-start;padding:6px 14px;border:2px solid var(--edge);border-radius:999px;background:var(--card)}
+.sec{font:800 1.5rem/1.2 var(--f-display);margin-bottom:14px}
+.missions{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:20px}
+.mcard{display:flex;flex-direction:column;gap:8px;align-items:flex-start;text-align:left;padding:14px 16px 16px;cursor:pointer;min-width:0;transition:transform .1s,box-shadow .1s}
+.mcard:hover{transform:translate(-2px,-2px);box-shadow:7px 7px 0 var(--shadow)}
+.mcard:active{transform:translate(3px,3px);box-shadow:2px 2px 0 var(--shadow)}
+.mtop{display:flex;justify-content:space-between;align-items:center;width:100%;gap:8px}
+.mno{font-size:.74rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.mst{display:flex;gap:2px}
+.mname{font:800 1.4rem/1.1 var(--f-display)}
+.mdesc{font-size:.92rem;color:var(--muted);flex:1}
+.msample{font:800 1rem var(--f-display);background:var(--soft);border-radius:8px;padding:4px 10px;max-width:100%;overflow-wrap:anywhere}
+.mbest{font-size:.8rem;color:var(--muted)}
+.mcard.final{background:var(--hi);color:var(--on-hi)}
+.mcard.final .mno,.mcard.final .mdesc,.mcard.final .mbest{color:var(--on-hi)}
+.mcard.final .msample{background:rgba(255,255,255,.6);color:var(--on-hi)}
+.star{width:22px;height:22px;fill:transparent;stroke:var(--muted);stroke-width:1.8;stroke-linejoin:round}
+.star.on{fill:var(--hi);stroke:var(--edge)}
+.mcard.final .star{stroke:var(--on-hi)}
+.mcard.final .star.on{fill:var(--on-hi)}
+.foot{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:32px}
+.foot p{font-size:.85rem;color:var(--muted);flex:1 1 220px}
+
+/* ---------- Bermain ---------- */
+.hud{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.prog{flex:1 1 180px;min-width:0;display:flex;flex-direction:column;gap:4px}
+.bar{height:14px;border:2px solid var(--edge);border-radius:999px;background:var(--card);overflow:hidden}
+.bar span{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+#progText{font-size:.82rem;font-weight:800;color:var(--muted)}
+.stat{font-weight:800}
+.stat b{font:800 1.3rem var(--f-display);font-variant-numeric:tabular-nums}
+.combo{background:var(--hi);color:var(--on-hi);font-weight:800;font-size:.85rem;padding:2px 10px;border-radius:999px;border:2px solid var(--edge)}
+.qcard{padding:20px}
+.qtag{display:inline-block;font-size:.74rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;background:var(--hi);color:var(--on-hi);padding:3px 10px;border-radius:6px;margin-bottom:12px}
+.qprompt{font:700 clamp(1.2rem,4.6vw,1.55rem)/1.3 var(--f-display);text-wrap:balance;outline:none}
+.qprompt .story{font-family:var(--f-body);font-weight:700;font-size:1.1rem;line-height:1.5;display:block;text-wrap:pretty}
+.qvisual{margin-block:16px 4px}
+.qvisual:empty{display:none}
+.qanswer{margin-top:16px}
+.bignum{display:inline-block;font:800 clamp(2.1rem,9vw,3.2rem)/1.15 var(--f-display);background:var(--soft);border:2px dashed var(--edge);border-radius:12px;padding:2px 16px;font-variant-numeric:tabular-nums}
+.words{display:inline-block;font:700 1.35rem/1.3 var(--f-display);background:var(--soft);border:2px dashed var(--edge);border-radius:12px;padding:8px 16px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.opt{display:flex;align-items:center;gap:10px;text-align:left;min-width:0;padding:12px 14px;border:2px solid var(--edge);border-radius:12px;background:var(--card);cursor:pointer;font-weight:700;font-size:1.05rem;box-shadow:3px 3px 0 var(--shadow);transition:transform .08s,box-shadow .08s;font-variant-numeric:tabular-nums}
+.opt:hover:not(:disabled){transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--shadow)}
+.opt:disabled{cursor:default}
+.optk{flex:none;width:30px;height:30px;border-radius:50%;background:var(--soft);border:2px solid var(--edge);display:grid;place-items:center;font-weight:800;font-size:.85rem}
+.opttxt{min-width:0;overflow-wrap:anywhere}
+.opt.ok{background:var(--ok-bg);border-color:var(--ok)}
+.opt.ok::after{content:"\2713";margin-left:auto;font-weight:800;color:var(--ok)}
+.opt.bad{background:var(--bad-bg);border-color:var(--bad)}
+.opt.bad::after{content:"\2717";margin-left:auto;font-weight:800;color:var(--bad)}
+.cmp{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
+.cmpn{font:800 clamp(1.3rem,5.5vw,2rem)/1.2 var(--f-display);background:var(--soft);border:2px dashed var(--edge);border-radius:12px;padding:6px 14px;max-width:100%;overflow-wrap:anywhere;text-align:center;font-variant-numeric:tabular-nums}
+.cmpsym{display:grid;place-items:center;width:60px;height:60px;border:2px solid var(--edge);border-radius:12px;background:var(--card);font:800 2rem var(--f-display)}
+.cmpsym.ok{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
+.cmpbtns{display:flex;justify-content:center;gap:14px}
+.cmpbtns .opt{width:84px;height:64px;justify-content:center;font:800 2rem var(--f-display);padding:0}
+.cmpbtns .opt::after{content:none}
+.eq{display:flex;flex-wrap:wrap;align-items:center;gap:.3em .55em;font:800 clamp(1.4rem,6vw,2.3rem)/1.3 var(--f-display);font-variant-numeric:tabular-nums}
+.eqop{color:var(--accent)}
+.eqbox{display:inline-grid;place-items:center;min-width:64px;height:52px;padding:0 10px;border:2px dashed var(--edge);border-radius:10px;background:var(--soft)}
+.seq .seqends{display:flex;justify-content:space-between;font-size:.8rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}
+.slots{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.slot{min-width:80px;height:56px;padding:0 8px;border:2px dashed var(--edge);border-radius:10px;background:transparent;font:800 1.15rem var(--f-display);cursor:pointer;font-variant-numeric:tabular-nums}
+.slot.filled{border-style:solid;background:var(--soft)}
+.slot.ok{background:var(--ok-bg);border-color:var(--ok);border-style:solid}
+.slot.bad{background:var(--bad-bg);border-color:var(--bad);border-style:solid}
+.sep{font:800 1.4rem var(--f-display);color:var(--muted)}
+.seq.build .slot{min-width:0;width:50px;height:64px;font-size:1.9rem;padding:0}
+.seq.build .slots{gap:6px}
+.seqhint{font-size:.88rem;color:var(--muted);margin-top:12px}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.chip{min-height:48px;min-width:56px;padding:6px 14px;border:2px solid var(--edge);border-radius:12px;background:var(--card);font:800 1.15rem var(--f-display);cursor:pointer;box-shadow:3px 3px 0 var(--shadow);font-variant-numeric:tabular-nums}
+.chip:active:not(:disabled){transform:translate(2px,2px);box-shadow:1px 1px 0 var(--shadow)}
+.chip:disabled{opacity:.3;cursor:default;box-shadow:none}
+.seq.build .chip{font-size:1.6rem;width:56px;padding:0}
+.ansrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.affix{font:800 1.3rem var(--f-display)}
+.ansinput{font:800 1.7rem var(--f-display);width:min(100%,260px);padding:8px 14px;border:2px solid var(--edge);border-radius:12px;background:var(--card);color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+.ansinput.ok{background:var(--ok-bg);border-color:var(--ok)}
+.ansinput.bad{background:var(--bad-bg);border-color:var(--bad)}
+.alabel{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.fb{margin-top:18px;padding:12px 16px;border:2px solid var(--edge);border-radius:12px}
+.fb.ok{background:var(--ok-bg);border-color:var(--ok)}
+.fb.bad{background:var(--bad-bg);border-color:var(--bad)}
+.fbt{display:block;font:800 1.25rem var(--f-display)}
+.fb.ok .fbt{color:var(--ok)}
+.fb.bad .fbt{color:var(--bad)}
+.fb p+p{margin-top:4px}
+.fb p{font-weight:600}
+.enter{animation:rise .28s ease-out}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ---------- Hasil ---------- */
+.rcard{padding:24px;display:flex;flex-direction:column;gap:14px}
+.rcard h2{font:800 clamp(1.8rem,7vw,2.6rem)/1.05 var(--f-display)}
+.rstars{display:flex;gap:6px}
+.rstars .star{width:56px;height:56px}
+.rstars .star.on{animation:pop .45s ease-out both}
+.rstars .star.on:nth-child(2){animation-delay:.15s}
+.rstars .star.on:nth-child(3){animation-delay:.3s}
+@keyframes pop{0%{transform:scale(.2) rotate(-25deg);opacity:0}70%{transform:scale(1.2) rotate(6deg);opacity:1}100%{transform:none;opacity:1}}
+.rstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.rstats div{border:2px solid var(--edge);border-radius:12px;padding:8px 12px;display:flex;flex-direction:column;background:var(--soft)}
+.rstats .n{font:800 1.8rem/1.1 var(--f-display);font-variant-numeric:tabular-nums}
+.rstats span:last-child{font-size:.82rem;color:var(--muted);font-weight:700}
+.missed{display:flex;flex-direction:column;gap:8px}
+.missed h3{font:800 1.15rem var(--f-display)}
+.missed ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.missed li{padding:8px 12px;border:2px solid var(--edge);border-radius:10px;font-size:.92rem;overflow-wrap:anywhere}
+.missed li b{color:var(--ok)}
+
+@media (max-width:480px){
+  .qcard{padding:16px}
+  .slot{min-width:72px;font-size:1.05rem}
+  .rcard{padding:18px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+}
+</style>
+
+<div class="wrap">
+
+<section id="home">
+  <header class="hero">
+    <p class="kicker">Matematika Kelas 5 · Bilangan Cacah sampai 100.000</p>
+    <h1><span class="mark">Jagoan</span> Bilangan</h1>
+    <p class="lead">Latihan membaca, menulis, menentukan nilai tempat, membandingkan, mengurutkan, menyusun, menguraikan, dan menghitung bilangan. Kerjakan soal di setiap misi lalu kumpulkan bintang.</p>
+    <div class="pvt" style="--cols:6" role="img" aria-label="Papan nilai tempat. Bilangan 100.000: angka 1 di ratus ribuan, angka 0 di lima tempat lainnya.">
+      <div class="pv hl"><span class="pvn">Ratus ribuan</span><span class="pvd">1</span></div>
+      <div class="pv"><span class="pvn">Puluh ribuan</span><span class="pvd">0</span></div>
+      <div class="pv"><span class="pvn">Ribuan</span><span class="pvd">0</span></div>
+      <div class="pv"><span class="pvn">Ratusan</span><span class="pvd">0</span></div>
+      <div class="pv"><span class="pvn">Puluhan</span><span class="pvd">0</span></div>
+      <div class="pv"><span class="pvn">Satuan</span><span class="pvd">0</span></div>
+    </div>
+    <p class="pvcap">Batas bilangan di permainan ini adalah <b>100.000</b> (seratus ribu).</p>
+    <p class="total"><span><span id="totStars">0</span> dari <span id="totMax">27</span> bintang</span></p>
+  </header>
+  <h2 class="sec">Pilih misi</h2>
+  <div class="missions" id="missions"></div>
+  <div class="foot">
+    <p>Soal diacak setiap kali bermain. Bintang: 3 bintang bila benar 90% atau lebih, 2 bintang bila 70%, 1 bintang bila 50%.</p>
+    <button type="button" class="btn small snd" id="sndHome">Suara: nyala</button>
+    <button type="button" class="btn small" id="resetProg">Hapus progres</button>
+  </div>
+</section>
+
+<section id="play" hidden>
+  <div class="hud">
+    <button type="button" class="btn small" id="quit">Keluar</button>
+    <div class="prog">
+      <div class="bar"><span id="barFill"></span></div>
+      <span id="progText"></span>
+    </div>
+    <span class="stat">Skor <b id="score">0</b></span>
+    <span class="combo" id="combo" hidden></span>
+    <button type="button" class="btn small snd" id="sndPlay">Suara: nyala</button>
+  </div>
+  <article class="card qcard" id="qcard">
+    <span class="qtag" id="qtag"></span>
+    <h2 class="qprompt" id="qprompt" tabindex="-1"></h2>
+    <div class="qvisual" id="qvisual"></div>
+    <div class="qanswer" id="qanswer"></div>
+    <div class="fb" id="fb" role="status" aria-live="polite" hidden></div>
+    <div class="actions">
+      <button type="button" class="btn" id="reset" hidden>Kosongkan</button>
+      <button type="button" class="btn primary" id="check" hidden disabled>Periksa</button>
+      <button type="button" class="btn primary" id="next" hidden>Lanjut</button>
+    </div>
+  </article>
+</section>
+
+<section id="result" hidden>
+  <div class="card rcard">
+    <p class="kicker" id="rMission"></p>
+    <h2 id="rTitle"></h2>
+    <div class="rstars" id="rStars"></div>
+    <p id="rMsg"></p>
+    <div class="rstats">
+      <div><span class="n" id="rCorrect">0</span><span>soal benar</span></div>
+      <div><span class="n" id="rScore">0</span><span>skor</span></div>
+      <div><span class="n" id="rBest">0</span><span>skor terbaik</span></div>
+    </div>
+    <div class="missed" id="rMissed"></div>
+    <div class="actions">
+      <button type="button" class="btn" id="toHome">Daftar misi</button>
+      <button type="button" class="btn primary" id="again">Main lagi</button>
+    </div>
+  </div>
+</section>
+
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ================= Alat bantu ================= */
+const rnd=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+const pick=a=>a[rnd(0,a.length-1)];
+const shuffle=a=>{const r=a.slice();for(let i=r.length-1;i>0;i--){const j=rnd(0,i);const t=r[i];r[i]=r[j];r[j]=t;}return r;};
+const fmt=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const B=n=>'<b>'+fmt(n)+'</b>';
+const SYM={'<':'&lt;','>':'&gt;','=':'='};
+const PLACE=['satuan','puluhan','ratusan','ribuan','puluh ribuan','ratus ribuan'];
+const NAMES=['Pak Budi','Bu Sari','Dimas','Ayu','Rina','Bayu','Siti','Joko','Putri','Andi','Pak Wayan','Bu Lestari'];
+const pow10=k=>Math.pow(10,k);
+
+/* ================= Terbilang (bahasa Indonesia) ================= */
+const SAT=['nol','satu','dua','tiga','empat','lima','enam','tujuh','delapan','sembilan','sepuluh','sebelas'];
+function say(n){
+  if(n<12) return SAT[n];
+  if(n<20) return say(n-10)+' belas';
+  if(n<100) return say(Math.floor(n/10))+' puluh'+(n%10?' '+say(n%10):'');
+  if(n<200) return 'seratus'+(n%100?' '+say(n%100):'');
+  if(n<1000) return say(Math.floor(n/100))+' ratus'+(n%100?' '+say(n%100):'');
+  if(n<2000) return 'seribu'+(n%1000?' '+say(n%1000):'');
+  return say(Math.floor(n/1000))+' ribu'+(n%1000?' '+say(n%1000):'');
+}
+
+/* ================= Pembuat bilangan ================= */
+function genNum(o){
+  const len=(o&&o.len)||(Math.random()<.78?5:4);
+  const d=[rnd(1,9)];
+  for(let i=1;i<len;i++) d.push(Math.random()<.22?0:rnd(0,9));
+  return Number(d.join(''));
+}
+function genZeroRich(){
+  const d=[rnd(1,9),0,0,0,0];
+  const cnt=rnd(1,2);
+  for(let i=0;i<cnt;i++) d[rnd(1,4)]=rnd(1,9);
+  return Number(d.join(''));
+}
+function genRich(){ return Math.random()<.12?100000:genZeroRich(); }
+function genDistinct5(){
+  const d=shuffle([0,1,2,3,4,5,6,7,8,9]).slice(0,5);
+  if(d[0]===0){const j=d.findIndex(x=>x!==0);const t=d[0];d[0]=d[j];d[j]=t;}
+  return Number(d.join(''));
+}
+function mutate(n){
+  const s=String(n).split(''),L=s.length;
+  for(let t=0;t<30;t++){
+    const c=s.slice(),m=rnd(0,2);
+    if(m===0){const i=rnd(0,L-2);const x=c[i];c[i]=c[i+1];c[i+1]=x;}
+    else if(m===1){const i=rnd(1,L-1);c[i]=String(rnd(0,9));}
+    else{const i=rnd(0,L-1);c[i]=String(i===0?rnd(1,9):rnd(0,9));}
+    if(c[0]==='0') continue;
+    const v=Number(c.join(''));
+    if(v!==n&&v<=99999) return v;
+  }
+  return n<99999?n+1:n-1;
+}
+function distinctMutants(n,k){
+  if(n>=100000) return shuffle([10000,1000,99000,100,90000]).slice(0,k);
+  const set=new Set();let g=0;
+  while(set.size<k&&g++<300){const v=mutate(n);if(v!==n) set.add(v);}
+  let x=1;while(set.size<k){const v=n>x?n-x:n+x;if(v!==n) set.add(v);x++;}
+  return Array.from(set);
+}
+function termsOf(n){
+  const s=String(n),L=s.length,t=[];
+  for(let i=0;i<L;i++){const d=+s[i];if(d) t.push(d*pow10(L-1-i));}
+  return t;
+}
+function makeOptions(correct,wrongs,n){
+  n=n||4;
+  const w=[];
+  for(const x of wrongs){if(x!==correct&&!w.includes(x)) w.push(x);}
+  const opts=shuffle([correct].concat(w.slice(0,n-1)));
+  return {options:opts,answer:opts.indexOf(correct)};
+}
+function placeTableHTML(n,hlK){
+  const ds=String(n).padStart(5,' ').split('');
+  const names=['Puluh ribuan','Ribuan','Ratusan','Puluhan','Satuan'];
+  return '<div class="pvt" role="img" aria-label="Tabel nilai tempat bilangan '+fmt(n)+'">'+names.map((nm,i)=>{
+    const k=4-i;const d=ds[i].trim();
+    return '<div class="pv'+(k===hlK?' hl':'')+'"><span class="pvn">'+nm+'</span><span class="pvd">'+d+'</span></div>';
+  }).join('')+'</div>';
+}
+function groupsText(n){
+  const top=Math.floor(n/1000),rest=n%1000;
+  let s='Pisahkan tiga angka dari kanan: <b>'+top+'</b> | <b>'+String(rest).padStart(3,'0')+'</b>. Bagian ribuan dibaca “'+say(top*1000)+'”';
+  s+=rest?', bagian sisanya dibaca “'+say(rest)+'”.':', dan tidak ada bagian sisanya.';
+  return s+' Jadi '+fmt(n)+' dibaca “'+say(n)+'”.';
+}
+
+/* ================= Misi 1: Membaca ================= */
+function genRead(v){
+  const n=v===0?genNum():genRich();
+  const correct=cap(say(n));
+  const wrongs=distinctMutants(n,3).map(x=>cap(say(x)));
+  const o=makeOptions(correct,wrongs);
+  return {kind:'choice',tag:'Membaca bilangan',prompt:'Bagaimana cara membaca bilangan berikut?',
+    visual:'<span class="bignum">'+fmt(n)+'</span>',options:o.options,answer:o.answer,explain:groupsText(n)};
+}
+
+/* ================= Misi 2: Menulis ================= */
+function genWrite(v){
+  const n=v===0?genNum():genRich();
+  const correct=fmt(n);
+  const wrongs=distinctMutants(n,3).map(fmt);
+  const o=makeOptions(correct,wrongs);
+  return {kind:'choice',tag:'Menulis bilangan',prompt:'Tulislah bilangan berikut dengan angka.',
+    visual:'<span class="words">'+cap(say(n))+'</span>',options:o.options,answer:o.answer,explain:groupsText(n)};
+}
+
+/* ================= Misi 3: Nilai tempat ================= */
+function genPlace(v){
+  const names=['Satuan','Puluhan','Ratusan','Ribuan','Puluh ribuan'];
+  if(v===3) return genPlaceFind();
+  const n=genDistinct5(),ds=String(n).split('');
+  let k,d;
+  do{k=rnd(0,4);d=ds[4-k];}while(d==='0'&&v!==2);
+  if(v===0){
+    const o=makeOptions(names[k],shuffle(names.filter((x,i)=>i!==k)));
+    return {kind:'choice',tag:'Nilai tempat',prompt:'Pada bilangan <b>'+fmt(n)+'</b>, angka <b>'+d+'</b> berada pada tempat ...',
+      visual:placeTableHTML(n,-1),visualAfter:placeTableHTML(n,k),options:o.options,answer:o.answer,
+      explain:'Hitung dari kanan: satuan, puluhan, ratusan, ribuan, puluh ribuan. Angka '+d+' berada pada tempat <b>'+PLACE[k]+'</b>.'};
+  }
+  if(v===1){
+    const val=Number(d)*pow10(k);
+    const wr=[0,1,2,3,4].filter(j=>j!==k).map(j=>fmt(Number(d)*pow10(j)));
+    const o=makeOptions(fmt(val),shuffle(wr));
+    return {kind:'choice',tag:'Nilai tempat',prompt:'Pada bilangan <b>'+fmt(n)+'</b>, berapa nilai angka <b>'+d+'</b>?',
+      visual:placeTableHTML(n,-1),visualAfter:placeTableHTML(n,k),options:o.options,answer:o.answer,
+      explain:'Angka '+d+' berada pada tempat '+PLACE[k]+', jadi nilainya '+d+' × '+fmt(pow10(k))+' = <b>'+fmt(val)+'</b>.'};
+  }
+  const others=ds.filter((x,i)=>i!==4-k);
+  const o=makeOptions(d,shuffle(others));
+  return {kind:'choice',tag:'Nilai tempat',prompt:'Pada bilangan <b>'+fmt(n)+'</b>, angka yang berada pada tempat <b>'+PLACE[k]+'</b> adalah ...',
+    visual:placeTableHTML(n,-1),visualAfter:placeTableHTML(n,k),options:o.options,answer:o.answer,
+    explain:'Tempat '+PLACE[k]+' adalah kotak ke-'+(k+1)+' dari kanan. Angka di kotak itu adalah <b>'+d+'</b>.'};
+}
+function genPlaceFind(){
+  const d=rnd(1,9),k=rnd(1,4),V=d*pow10(k),pos=4-k;
+  const mk=has=>{
+    const ds=[rnd(1,9),rnd(0,9),rnd(0,9),rnd(0,9),rnd(0,9)];
+    if(has){ds[pos]=d;}
+    else{
+      let x;do{x=pos===0?rnd(1,9):rnd(0,9);}while(x===d);
+      ds[pos]=x;
+      let j;do{j=rnd(0,4);}while(j===pos);
+      ds[j]=d;
+    }
+    return Number(ds.join(''));
+  };
+  const correct=mk(true);
+  const set=new Set();let g=0;
+  while(set.size<3&&g++<200){const x=mk(false);if(x!==correct) set.add(x);}
+  const o=makeOptions(fmt(correct),Array.from(set).map(fmt));
+  return {kind:'choice',tag:'Nilai tempat',prompt:'Pada bilangan manakah angka <b>'+d+'</b> bernilai <b>'+fmt(V)+'</b>?',
+    visual:'',visualAfter:placeTableHTML(correct,k),options:o.options,answer:o.answer,
+    explain:'Angka '+d+' bernilai '+fmt(V)+' bila berada pada tempat '+PLACE[k]+'. Hanya '+fmt(correct)+' yang punya angka '+d+' di tempat itu.'};
+}
+
+/* ================= Misi 4: Membandingkan ================= */
+function cmpHTML(l,r,sym){
+  return '<div class="cmp"><span class="cmpn">'+l+'</span><span class="cmpsym" id="cmpsym">'+sym+'</span><span class="cmpn">'+r+'</span></div>';
+}
+function explainCmp(a,b){
+  if(a===b) return 'Kedua bilangan nilainya sama, yaitu '+fmt(a)+'.';
+  const sa=String(a),sb=String(b),s=a<b?'&lt;':'&gt;';
+  if(sa.length!==sb.length){
+    const more=sa.length>sb.length?a:b;
+    return fmt(more)+' punya lebih banyak angka ('+String(more).length+' angka), jadi nilainya lebih besar. Maka '+fmt(a)+' '+s+' '+fmt(b)+'.';
+  }
+  let i=0;while(sa[i]===sb[i]) i++;
+  const k=sa.length-1-i;
+  return 'Bandingkan dari angka paling kiri. '+(i?'Angka-angka di kirinya sama. ':'')+'Angka pertama yang berbeda ada di tempat '+PLACE[k]+': '+sa[i]+' dan '+sb[i]+'. Karena '+sa[i]+' '+s+' '+sb[i]+', maka '+fmt(a)+' '+s+' '+fmt(b)+'.';
+}
+function genCompare(v){
+  const mode=[0,1,2,0][v];
+  let a,b,left,right,note='';
+  if(mode===0){
+    a=genNum({len:5});b=mutate(a);
+    if(Math.random()<.5){const t=a;a=b;b=t;}
+    left=fmt(a);right=fmt(b);
+  }else if(mode===1){
+    a=genNum({len:5});
+    b=Math.random()<.45?a:mutate(a);
+    left=shuffle(termsOf(a)).map(fmt).join(' + ');right=fmt(b);
+    note='Jumlahkan dulu: '+left+' = '+fmt(a)+'. ';
+  }else{
+    a=rnd(1000,9999);b=rnd(10000,Math.random()<.5?12000:30000);
+    if(Math.random()<.5){const t=a;a=b;b=t;}
+    left=fmt(a);right=fmt(b);
+  }
+  const sym=a<b?'<':a>b?'>':'=';
+  return {kind:'compare',tag:'Membandingkan bilangan',prompt:'Pilih tanda yang tepat untuk membandingkan kedua bilangan.',
+    visual:cmpHTML(left,right,'?'),left:left,right:right,answer:sym,explain:note+explainCmp(a,b)};
+}
+
+/* ================= Misi 5: Mengurutkan ================= */
+function genOrder(v){
+  const asc=v===0,cnt=rnd(4,5);
+  const set=new Set([genNum({len:5})]);
+  let g=0;
+  while(set.size<cnt&&g++<200){set.add(Math.random()<.2?genNum({len:4}):mutate(pick(Array.from(set))));}
+  const nums=shuffle(Array.from(set));
+  const sorted=nums.slice().sort((x,y)=>asc?x-y:y-x);
+  const ansText=sorted.map(fmt).join(asc?' &lt; ':' &gt; ');
+  const mixedLen=new Set(nums.map(x=>String(x).length)).size>1;
+  return {kind:'seq',mode:'order',tag:'Mengurutkan bilangan',
+    prompt:'Urutkan bilangan berikut dari yang <b>'+(asc?'terkecil':'terbesar')+'</b> ke yang <b>'+(asc?'terbesar':'terkecil')+'</b>.',
+    items:nums.map(n=>({v:String(n),label:fmt(n)})),slots:nums.length,sep:asc?'&lt;':'&gt;',
+    ends:asc?['terkecil','terbesar']:['terbesar','terkecil'],
+    hint:'Ketuk bilangan di bawah untuk mengisi kotak dari kiri ke kanan. Ketuk kotak untuk membatalkan.',
+    solution:sorted.map(String),ansText:ansText,
+    explain:'Bandingkan dari angka paling kiri (tempat tertinggi). '+(mixedLen?'Bilangan yang angkanya lebih sedikit nilainya lebih kecil. ':'')+'Urutan yang benar: '+ansText+'.'};
+}
+
+/* ================= Misi 6: Menyusun ================= */
+function genBuild(v){
+  const hint='Ketuk kartu angka untuk mengisi kotak dari kiri ke kanan. Ketuk kotak untuk membatalkan.';
+  if(v===0||v===1){
+    const big=v===0;
+    const ds=big?shuffle([0,1,2,3,4,5,6,7,8,9]).slice(0,5):[0].concat(shuffle([1,2,3,4,5,6,7,8,9]).slice(0,4));
+    const asc=ds.slice().sort((x,y)=>x-y);
+    let ans;
+    if(big){ans=asc.slice().reverse();}
+    else{ans=asc.slice();if(ans[0]===0){const j=ans.findIndex(x=>x!==0);const t=ans[0];ans[0]=ans[j];ans[j]=t;}}
+    const val=Number(ans.join(''));
+    return {kind:'seq',mode:'build',tag:'Menyusun bilangan',
+      prompt:'Susunlah kelima kartu angka menjadi bilangan <b>'+(big?'terbesar':'terkecil')+'</b>. Semua kartu harus dipakai.',
+      items:shuffle(ds).map(d=>({v:String(d),label:String(d)})),slots:5,sep:'dot',ends:null,hint:hint,
+      solution:ans.map(String),ansText:fmt(val),
+      explain:big?'Letakkan angka terbesar di tempat tertinggi: urutkan dari yang terbesar ke terkecil. Hasilnya <b>'+fmt(val)+'</b>.'
+        :'Urutkan dari yang terkecil, tetapi angka 0 tidak boleh berada paling kiri. Pakai angka terkecil selain 0 di tempat pertama, lalu 0, lalu sisanya dari kecil ke besar. Hasilnya <b>'+fmt(val)+'</b>.'};
+  }
+  const n=v===2?genNum({len:5}):genZeroRich();
+  const digs=String(n).split('');
+  const items=shuffle(digs.concat([String(rnd(0,9)),String(rnd(0,9))]));
+  return {kind:'seq',mode:'build',tag:'Menyusun bilangan',
+    prompt:'Susunlah kartu angka menjadi bilangan berikut. Tidak semua kartu terpakai.',
+    visual:'<span class="words">'+cap(say(n))+'</span>',
+    items:items.map(d=>({v:d,label:d})),slots:digs.length,sep:'dot',ends:null,hint:hint,
+    solution:digs,ansText:fmt(n),explain:groupsText(n)};
+}
+
+/* ================= Misi 7: Menguraikan ================= */
+function placeWords(n){
+  const s=String(n).padStart(5,'0').split('');
+  return s.map((d,i)=>d+' '+PLACE[4-i]).join(' + ');
+}
+function genUraikan(v){
+  if(v===0){
+    const n=genNum({len:5}),t=termsOf(n),correct=t.map(fmt).join(' + ');
+    const wr=[];
+    const c=t.slice(),i=rnd(0,c.length-1),up=c[i]*10;
+    c[i]=(up<=90000&&(Math.random()<.6||c[i]<10))?up:c[i]/10;
+    wr.push(c.map(fmt).join(' + '));
+    distinctMutants(n,4).forEach(m=>wr.push(termsOf(m).map(fmt).join(' + ')));
+    const o=makeOptions(correct,wr);
+    const nz=String(n).split('').map((d,j)=>({d:d,k:4-j})).filter(x=>x.d!=='0'&&String(n).length===5||(String(n).length===4&&false));
+    const s=String(n),L=s.length;const lines=[],zeros=[];
+    for(let j=0;j<L;j++){const k=L-1-j;if(s[j]==='0') zeros.push(PLACE[k]);else lines.push(s[j]+' × '+fmt(pow10(k))+' = '+fmt(+s[j]*pow10(k)));}
+    return {kind:'choice',tag:'Menguraikan bilangan',prompt:'Bentuk uraian dari bilangan <b>'+fmt(n)+'</b> adalah ...',visual:'',
+      options:o.options,answer:o.answer,
+      explain:'Kalikan setiap angka dengan nilai tempatnya: '+lines.join('; ')+'.'+(zeros.length?' Angka 0 pada tempat '+zeros.join(' dan ')+' bernilai 0, jadi tidak ditulis.':'')};
+  }
+  if(v===1){
+    const n=genNum({len:5}),ts=shuffle(termsOf(n));
+    const wr=[];
+    const s=String(n);
+    const zi=s.indexOf('0');
+    if(zi>0) wr.push(fmt(Number(s.slice(0,zi)+s.slice(zi+1))));
+    distinctMutants(n,4).forEach(m=>wr.push(fmt(m)));
+    const o=makeOptions(fmt(n),wr);
+    return {kind:'choice',tag:'Menguraikan bilangan',prompt:'Uraian berikut sama dengan bilangan ...',
+      visual:'<div class="eq">'+ts.map(fmt).join('<span class="eqop">+</span>')+'</div>',
+      options:o.options,answer:o.answer,
+      explain:'Jumlahkan semua suku: '+ts.map(fmt).join(' + ')+' = <b>'+fmt(n)+'</b>. Tempat yang tidak punya suku berisi angka 0.'};
+  }
+  if(v===2){
+    let n,t;
+    do{n=genNum({len:5});t=termsOf(n);}while(t.length<3);
+    const i=rnd(0,t.length-1),miss=t[i],ms=String(miss),d=ms[0],k=ms.length-1;
+    const parts=t.map((x,j)=>j===i?'<span class="eqbox">?</span>':fmt(x));
+    return {kind:'input',tag:'Menguraikan bilangan',prompt:'Lengkapi uraian bilangan berikut.',
+      visual:'<div class="eq"><span>'+fmt(n)+'</span><span class="eqop">=</span>'+parts.join('<span class="eqop">+</span>')+'</div>',
+      answer:miss,prefix:'',suffix:'',
+      explain:'Angka '+d+' berada pada tempat '+PLACE[k]+', jadi nilainya '+d+' × '+fmt(pow10(k))+' = <b>'+fmt(miss)+'</b>.'};
+  }
+  const n=genNum({len:5});
+  const o=makeOptions(fmt(n),distinctMutants(n,3).map(fmt));
+  const ds=String(n).split('');
+  const lines=ds.map((d,j)=>d+' '+PLACE[4-j]+' = '+fmt(+d*pow10(4-j)));
+  return {kind:'choice',tag:'Menguraikan bilangan',prompt:'Bilangan yang sesuai dengan uraian berikut adalah ...',
+    visual:'<div class="eq" style="font-size:clamp(1.1rem,4.4vw,1.6rem)">'+placeWords(n).split(' + ').join('<span class="eqop">+</span>')+'</div>',
+    options:o.options,answer:o.answer,
+    explain:'Ubah tiap bagian menjadi nilainya: '+lines.join('; ')+'. Jumlahnya <b>'+fmt(n)+'</b>.'};
+}
+
+/* ================= Misi 8: Operasi hitung ================= */
+const est=n=>Math.round(n/1000)*1000;
+const op=s=>'<span class="eqop">'+s+'</span>';
+function inputQ(tag,prompt,visual,answer,explain,o){
+  return Object.assign({kind:'input',tag:tag,prompt:prompt,visual:visual,answer:answer,explain:explain,prefix:'',suffix:''},o||{});
+}
+function eqHTML(inner){return '<div class="eq">'+inner+op('=')+'<span class="eqbox">?</span></div>';}
+function pickMul(max){
+  for(;;){
+    const b=rnd(2,99),maxA=Math.min(Math.floor((max||99999)/b),b<10?9999:999),minA=b<10?120:12;
+    if(maxA<minA) continue;
+    return [rnd(minA,maxA),b];
+  }
+}
+function pickDiv(){
+  for(;;){
+    const d=rnd(2,99),maxQ=Math.min(2500,Math.floor(99999/d)),q=rnd(Math.min(15,maxQ),maxQ),n=q*d;
+    if(n>=500) return [n,d,q];
+  }
+}
+function mulExplain(a,b){
+  const r=a*b;
+  if(b>=10&&b%10!==0){const t=b-b%10,o=b%10;return fmt(a)+' × '+b+' = ('+fmt(a)+' × '+t+') + ('+fmt(a)+' × '+o+') = '+fmt(a*t)+' + '+fmt(a*o)+' = <b>'+fmt(r)+'</b>.';}
+  if(b<10){const base=a>=1000?1000:100,hi=Math.floor(a/base)*base,lo=a%base;
+    if(lo) return fmt(a)+' × '+b+' = ('+fmt(hi)+' × '+b+') + ('+fmt(lo)+' × '+b+') = '+fmt(hi*b)+' + '+fmt(lo*b)+' = <b>'+fmt(r)+'</b>.';}
+  return fmt(a)+' × '+b+' = <b>'+fmt(r)+'</b>.';
+}
+function opAdd(){
+  const a=rnd(1200,78000),b=rnd(900,Math.min(99999-a,45000));
+  return inputQ('Penjumlahan','Hitunglah hasil penjumlahan berikut.',eqHTML('<span>'+fmt(a)+'</span>'+op('+')+'<span>'+fmt(b)+'</span>'),a+b,
+    fmt(a)+' + '+fmt(b)+' = <b>'+fmt(a+b)+'</b>. Cek dengan taksiran: '+fmt(est(a))+' + '+fmt(est(b))+' = '+fmt(est(a)+est(b))+', hasilnya berdekatan.');
+}
+function opSub(){
+  const a=rnd(15000,99999),b=rnd(1200,a-800);
+  return inputQ('Pengurangan','Hitunglah hasil pengurangan berikut.',eqHTML('<span>'+fmt(a)+'</span>'+op('−')+'<span>'+fmt(b)+'</span>'),a-b,
+    fmt(a)+' − '+fmt(b)+' = <b>'+fmt(a-b)+'</b>. Cek dengan taksiran: '+fmt(est(a))+' − '+fmt(est(b))+' = '+fmt(est(a)-est(b))+', hasilnya berdekatan.');
+}
+function opMul(){
+  const p=pickMul(),a=p[0],b=p[1];
+  return inputQ('Perkalian','Hitunglah hasil perkalian berikut.',eqHTML('<span>'+fmt(a)+'</span>'+op('×')+'<span>'+b+'</span>'),a*b,mulExplain(a,b));
+}
+function opDiv(){
+  const p=pickDiv(),n=p[0],d=p[1],q=p[2];
+  return inputQ('Pembagian','Hitunglah hasil pembagian berikut.',eqHTML('<span>'+fmt(n)+'</span>'+op('÷')+'<span>'+d+'</span>'),q,
+    fmt(n)+' ÷ '+d+' = <b>'+fmt(q)+'</b>, karena '+fmt(q)+' × '+d+' = '+fmt(n)+'.');
+}
+function opMix(){
+  const t=rnd(0,3);
+  let text,ans,ex;
+  if(t===0){
+    const a=rnd(10000,60000),b=rnd(5000,Math.min(30000,99999-a)),c=rnd(1000,a+b-2000);
+    text=fmt(a)+' + '+fmt(b)+' − '+fmt(c);ans=a+b-c;
+    ex='Kerjakan dari kiri: '+fmt(a)+' + '+fmt(b)+' = '+fmt(a+b)+', lalu '+fmt(a+b)+' − '+fmt(c)+' = <b>'+fmt(ans)+'</b>.';
+  }else if(t===1){
+    const a=rnd(30000,90000),b=rnd(5000,a-5000),c=rnd(2000,Math.min(30000,99999-(a-b)));
+    text=fmt(a)+' − '+fmt(b)+' + '+fmt(c);ans=a-b+c;
+    ex='Kerjakan dari kiri: '+fmt(a)+' − '+fmt(b)+' = '+fmt(a-b)+', lalu '+fmt(a-b)+' + '+fmt(c)+' = <b>'+fmt(ans)+'</b>.';
+  }else if(t===2){
+    let p;do{p=pickMul(80000);}while(p[0]*p[1]<2000);
+    const m=p[0]*p[1],c=rnd(500,Math.min(99999-m,12000));
+    text=fmt(p[0])+' × '+p[1]+' + '+fmt(c);ans=m+c;
+    ex='Kerjakan perkalian lebih dulu: '+fmt(p[0])+' × '+p[1]+' = '+fmt(m)+'. Lalu '+fmt(m)+' + '+fmt(c)+' = <b>'+fmt(ans)+'</b>.';
+  }else{
+    let p;do{p=pickDiv();}while(p[2]<100);
+    const c=rnd(5,p[2]-1);
+    text=fmt(p[0])+' ÷ '+p[1]+' − '+fmt(c);ans=p[2]-c;
+    ex='Kerjakan pembagian lebih dulu: '+fmt(p[0])+' ÷ '+p[1]+' = '+fmt(p[2])+'. Lalu '+fmt(p[2])+' − '+fmt(c)+' = <b>'+fmt(ans)+'</b>.';
+  }
+  const parts=text.split(' ').map((x,i)=>/^[+−×÷]$/.test(x)?op(x):'<span>'+x+'</span>').join('');
+  return inputQ('Operasi campuran','Hitunglah hasil operasi hitung campuran berikut.',eqHTML(parts),ans,ex);
+}
+const STORIES={
+  add:[
+    ()=>{const a=rnd(8000,55000),b=rnd(3000,Math.min(40000,99999-a)),n=pick(NAMES);
+      return {text:n+' memanen '+B(a)+' kg jagung pada panen pertama dan '+B(b)+' kg pada panen kedua. Berapa kg jagung yang dipanen seluruhnya?',ans:a+b,suffix:'kg',math:fmt(a)+' + '+fmt(b)};},
+    ()=>{const a=rnd(6000,50000),b=rnd(2000,Math.min(40000,99999-a));
+      return {text:'Toko buku Cerdas menjual '+B(a)+' buku tulis dan '+B(b)+' buku gambar sepanjang bulan ini. Berapa jumlah buku yang terjual?',ans:a+b,suffix:'buku',math:fmt(a)+' + '+fmt(b)};},
+    ()=>{const a=rnd(5000,45000),b=rnd(5000,Math.min(45000,99999-a));
+      return {text:'Kebun binatang dikunjungi '+B(a)+' orang pada hari Sabtu dan '+B(b)+' orang pada hari Minggu. Berapa jumlah pengunjung selama dua hari itu?',ans:a+b,suffix:'orang',math:fmt(a)+' + '+fmt(b)};}
+  ],
+  sub:[
+    ()=>{const a=rnd(20000,99000),b=rnd(3000,a-2000);
+      return {text:'Pabrik membuat '+B(a)+' bungkus kerupuk. Sebanyak '+B(b)+' bungkus sudah dikirim ke toko. Berapa bungkus kerupuk yang belum dikirim?',ans:a-b,suffix:'bungkus',math:fmt(a)+' − '+fmt(b)};},
+    ()=>{const a=rnd(60,198)*500,b=rnd(20,a/500-10)*500,n=pick(NAMES);
+      return {text:n+' memiliki tabungan Rp'+B(a)+'. Uang itu dipakai untuk membeli sepeda seharga Rp'+B(b)+'. Berapa rupiah sisa tabungan '+n+'?',ans:a-b,prefix:'Rp',math:fmt(a)+' − '+fmt(b)};},
+    ()=>{const a=rnd(30000,80000),b=rnd(1000,9000);
+      return {text:'Stadion dapat menampung '+B(a)+' penonton. Pada pertandingan malam ini terdapat '+B(b)+' kursi kosong. Berapa penonton yang hadir?',ans:a-b,suffix:'penonton',math:fmt(a)+' − '+fmt(b)};}
+  ],
+  mul:[
+    ()=>{const p=pickMul();
+      return {text:'Setiap kotak berisi '+B(p[0])+' butir kelereng. Ada <b>'+p[1]+'</b> kotak di gudang. Berapa jumlah seluruh kelereng?',ans:p[0]*p[1],suffix:'butir',math:fmt(p[0])+' × '+p[1]};},
+    ()=>{const a=rnd(5,60)*100,b=rnd(3,15),n=pick(NAMES);
+      return {text:'Harga satu buku cerita Rp'+B(a)+'. '+n+' membeli <b>'+b+'</b> buku. Berapa rupiah yang harus dibayar '+n+'?',ans:a*b,prefix:'Rp',math:fmt(a)+' × '+b};},
+    ()=>{const p=pickMul();
+      return {text:'Sebuah bus menempuh '+B(p[0])+' km setiap hari. Berapa km jarak yang ditempuh bus itu selama <b>'+p[1]+'</b> hari?',ans:p[0]*p[1],suffix:'km',math:fmt(p[0])+' × '+p[1]};}
+  ],
+  div:[
+    ()=>{const p=pickDiv();
+      return {text:'Sebanyak '+B(p[0])+' kg beras dibagikan sama banyak kepada <b>'+p[1]+'</b> desa. Berapa kg beras yang diterima setiap desa?',ans:p[2],suffix:'kg',math:fmt(p[0])+' ÷ '+p[1]};},
+    ()=>{const p=pickDiv();
+      return {text:'Pabrik mengemas '+B(p[0])+' butir permen ke dalam <b>'+p[1]+'</b> toples dengan isi sama banyak. Berapa butir permen dalam satu toples?',ans:p[2],suffix:'butir',math:fmt(p[0])+' ÷ '+p[1]};},
+    ()=>{const p=pickDiv();
+      return {text:'Uang sebesar Rp'+B(p[0])+' dibagi rata kepada <b>'+p[1]+'</b> anak. Berapa rupiah yang diterima setiap anak?',ans:p[2],prefix:'Rp',math:fmt(p[0])+' ÷ '+p[1]};}
+  ]
+};
+function opStory(){
+  const kind=pick(['add','sub','mul','div']),s=pick(STORIES[kind])();
+  return inputQ('Soal cerita','<span class="story">'+s.text+'</span>','',s.ans,
+    'Kalimat matematikanya: '+s.math+' = <b>'+fmt(s.ans)+'</b>.',{prefix:s.prefix||'',suffix:s.suffix||''});
+}
+function genOps(v){
+  return [opAdd,opSub,opMul,opDiv,opMix,opStory,opStory,opMix][v]();
+}
+
+/* ================= Daftar misi ================= */
+const ALL=[[genRead,2],[genWrite,2],[genPlace,4],[genCompare,4],[genOrder,2],[genBuild,4],[genUraikan,4],[genOps,8]];
+const MISSIONS=[
+  {id:'baca',name:'Baca Bilangan',desc:'Ubah angka menjadi kata-kata dengan tepat.',sample:'45.206',gens:[ALL[0]]},
+  {id:'tulis',name:'Tulis Bilangan',desc:'Ubah bacaan menjadi angka. Awas, angka nol!',sample:'seratus ribu',gens:[ALL[1]]},
+  {id:'tempat',name:'Nilai Tempat',desc:'Temukan tempat dan nilai setiap angka.',sample:'7 → 7.000',gens:[ALL[2]]},
+  {id:'banding',name:'Banding Bilangan',desc:'Pilih tanda yang tepat untuk dua bilangan.',sample:'&lt; = &gt;',gens:[ALL[3]]},
+  {id:'urut',name:'Urutkan Bilangan',desc:'Susun dari terkecil atau dari terbesar.',sample:'3.050 &lt; 3.500',gens:[ALL[4]]},
+  {id:'susun',name:'Susun Angka',desc:'Susun kartu angka menjadi sebuah bilangan.',sample:'0 2 3 5 7',gens:[ALL[5]]},
+  {id:'uraian',name:'Uraikan Bilangan',desc:'Pecah bilangan menurut nilai tempatnya.',sample:'40.000 + 5.000 + …',gens:[ALL[6]]},
+  {id:'hitung',name:'Hitung Cepat',desc:'Tambah, kurang, kali, bagi, dan soal cerita.',sample:'+ − × ÷',gens:[ALL[7]]},
+  {id:'juara',name:'Tantangan Juara',desc:'Campuran semua misi. 12 soal untuk para jagoan.',sample:'Semua materi',gens:ALL,count:12,mixed:true}
+];
+
+function buildQuestions(m){
+  const N=m.count||10;
+  let sched=[];
+  if(m.mixed){
+    sched=m.gens.map(g=>[g[0],rnd(0,g[1]-1)]);
+    while(sched.length<N){const g=pick(m.gens);sched.push([g[0],rnd(0,g[1]-1)]);}
+    sched=shuffle(sched);
+  }else{
+    const pool=[];
+    m.gens.forEach(g=>{for(let v=0;v<g[1];v++) pool.push([g[0],v]);});
+    while(sched.length<N) sched=sched.concat(shuffle(pool));
+    sched=sched.slice(0,N);
+  }
+  const seen=new Set(),qs=[];
+  sched.forEach(s=>{
+    let q,key;
+    for(let t=0;t<8;t++){q=s[0](s[1]);key=q.tag+'|'+q.prompt+'|'+(q.visual||'');if(!seen.has(key)) break;}
+    seen.add(key);qs.push(q);
+  });
+  return qs;
+}
+
+/* ================= Antarmuka ================= */
+if(typeof document==='undefined'){
+  if(typeof __EXPORT__!=='undefined'){__EXPORT__.MISSIONS=MISSIONS;__EXPORT__.buildQuestions=buildQuestions;__EXPORT__.say=say;__EXPORT__.fmt=fmt;}
+  return;
+}
+
+const $=(s,r)=>(r||document).querySelector(s);
+const KEY='jagoan-bilangan-v1';
+let prog={stars:{},best:{},sound:true};
+let session=null;
+
+function loadProg(){
+  try{const r=localStorage.getItem(KEY);if(r){const p=JSON.parse(r);prog={stars:p.stars||{},best:p.best||{},sound:p.sound!==false};}}catch(e){}
+}
+function saveProg(){try{localStorage.setItem(KEY,JSON.stringify(prog));}catch(e){}}
+
+let ac=null;
+function beep(freqs){
+  if(!prog.sound) return;
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    const t0=ac.currentTime;
+    freqs.forEach((f,i)=>{
+      const o=ac.createOscillator(),g=ac.createGain(),t=t0+i*.12;
+      o.type='triangle';o.frequency.value=f;
+      g.gain.setValueAtTime(.0001,t);
+      g.gain.exponentialRampToValueAtTime(.12,t+.02);
+      g.gain.exponentialRampToValueAtTime(.0001,t+.2);
+      o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.22);
+    });
+  }catch(e){}
+}
+
+function starsHTML(n){
+  let h='';
+  for(let i=0;i<3;i++) h+='<svg class="star'+(i<n?' on':'')+'" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2 15.1,8.6 22,9.3 17,14.1 18.2,21 12,17.8 5.8,21 7,14.1 2,9.3 8.9,8.6"/></svg>';
+  return h;
+}
+function show(id){
+  ['home','play','result'].forEach(x=>{$('#'+x).hidden=x!==id;});
+  try{window.scrollTo(0,0);}catch(e){}
+}
+function updSound(){document.querySelectorAll('.snd').forEach(b=>{b.textContent='Suara: '+(prog.sound?'nyala':'mati');});}
+
+function renderHome(){
+  let total=0;
+  $('#missions').innerHTML=MISSIONS.map((m,i)=>{
+    const st=prog.stars[m.id]||0,best=prog.best[m.id];
+    total+=st;
+    return '<button type="button" class="card mcard'+(m.mixed?' final':'')+'" data-id="'+m.id+'">'+
+      '<span class="mtop"><span class="mno">'+(m.mixed?'Final':'Misi '+(i+1))+'</span><span class="mst" aria-label="'+st+' dari 3 bintang">'+starsHTML(st)+'</span></span>'+
+      '<span class="mname">'+m.name+'</span><span class="mdesc">'+m.desc+'</span>'+
+      '<span class="msample">'+m.sample+'</span>'+
+      '<span class="mbest">'+(best?'Skor terbaik: '+fmt(best):'Belum dimainkan')+'</span></button>';
+  }).join('');
+  $('#totStars').textContent=total;
+  $('#totMax').textContent=MISSIONS.length*3;
+  updSound();
+}
+
+function start(id){
+  const m=MISSIONS.find(x=>x.id===id);
+  session={m:m,qs:buildQuestions(m),i:0,score:0,correct:0,streak:0,missed:[],placed:[],done:false,q:null};
+  show('play');
+  renderQ();
+}
+
+function ansTextOf(q){
+  if(q.kind==='choice') return q.options[q.answer];
+  if(q.kind==='compare') return SYM[q.answer];
+  if(q.kind==='seq') return q.ansText;
+  return (q.prefix?q.prefix+' ':'')+fmt(q.answer)+(q.suffix?' '+q.suffix:'');
+}
+
+function renderQ(){
+  const s=session,q=s.qs[s.i];
+  s.q=q;s.done=false;s.placed=[];
+  $('#progText').textContent='Soal '+(s.i+1)+' dari '+s.qs.length+' · '+s.m.name;
+  $('#barFill').style.width=(s.i/s.qs.length*100)+'%';
+  $('#score').textContent=s.score;
+  setCombo();
+  $('#qtag').textContent=q.tag;
+  $('#qprompt').innerHTML=q.prompt;
+  $('#qvisual').innerHTML=q.visual||'';
+  const fb=$('#fb');fb.hidden=true;fb.className='fb';fb.innerHTML='';
+  $('#next').hidden=true;$('#check').hidden=true;$('#check').disabled=true;$('#reset').hidden=true;
+  const area=$('#qanswer');area.innerHTML='';
+  if(q.kind==='choice') renderChoice(q,area);
+  else if(q.kind==='compare') renderCompare(q,area);
+  else if(q.kind==='seq') renderSeq(q,area);
+  else renderInput(q,area);
+  const card=$('#qcard');card.classList.remove('enter');void card.offsetWidth;card.classList.add('enter');
+  if(q.kind==='input'){const a=$('#ans');if(a) a.focus({preventScroll:true});}
+  else $('#qprompt').focus({preventScroll:true});
+}
+function setCombo(){
+  const c=$('#combo'),st=session.streak;
+  if(st>=2){c.hidden=false;c.textContent='Beruntun ×'+st;}else c.hidden=true;
+}
+
+function renderChoice(q,area){
+  const w=document.createElement('div');w.className='opts';
+  q.options.forEach((o,i)=>{
+    const b=document.createElement('button');
+    b.type='button';b.className='opt';b.dataset.i=i;
+    b.innerHTML='<span class="optk">'+'ABCD'[i]+'</span><span class="opttxt">'+o+'</span>';
+    b.addEventListener('click',()=>answerChoice(i));
+    w.appendChild(b);
+  });
+  area.appendChild(w);
+}
+function answerChoice(i){
+  const s=session,q=s.q;
+  if(s.done) return;
+  s.done=true;
+  const btns=document.querySelectorAll('#qanswer .opt');
+  const ok=i===q.answer;
+  btns[i].classList.add(ok?'ok':'bad');
+  if(!ok) btns[q.answer].classList.add('ok');
+  btns.forEach(b=>{b.disabled=true;});
+  finish(ok);
+}
+
+function renderCompare(q,area){
+  const w=document.createElement('div');w.className='cmpbtns opts';
+  [['<','kurang dari'],['=','sama dengan'],['>','lebih dari']].forEach(p=>{
+    const b=document.createElement('button');
+    b.type='button';b.className='opt';b.dataset.sym=p[0];
+    b.setAttribute('aria-label',p[1]);
+    b.innerHTML=SYM[p[0]];
+    b.addEventListener('click',()=>answerCompare(p[0]));
+    w.appendChild(b);
+  });
+  area.appendChild(w);
+}
+function answerCompare(sym){
+  const s=session,q=s.q;
+  if(s.done) return;
+  s.done=true;
+  const ok=sym===q.answer;
+  document.querySelectorAll('#qanswer .opt').forEach(b=>{
+    b.disabled=true;
+    if(b.dataset.sym===sym) b.classList.add(ok?'ok':'bad');
+    if(!ok&&b.dataset.sym===q.answer) b.classList.add('ok');
+  });
+  const cs=$('#cmpsym');
+  if(cs){cs.innerHTML=SYM[q.answer];cs.classList.add('ok');}
+  finish(ok);
+}
+
+function sepFor(q,i){
+  if(q.sep==='dot'){return ((q.slots-1-i)%3===0)?'.':'';}
+  return q.sep;
+}
+function renderSeq(q,area){
+  area.innerHTML='<div class="seq '+q.mode+'">'+
+    (q.ends?'<div class="seqends"><span>'+q.ends[0]+'</span><span>'+q.ends[1]+'</span></div>':'')+
+    '<div class="slots" id="slots"></div><p class="seqhint">'+q.hint+'</p><div class="chips" id="chips"></div></div>';
+  $('#check').hidden=false;$('#reset').hidden=false;
+  $('#slots').addEventListener('click',e=>{
+    const b=e.target.closest('.slot');
+    if(!b||session.done) return;
+    const pos=+b.dataset.pos;
+    if(pos<session.placed.length){session.placed.splice(pos,1);drawSeq();}
+  });
+  $('#chips').addEventListener('click',e=>{
+    const b=e.target.closest('.chip');
+    if(!b||session.done||b.disabled) return;
+    if(session.placed.length<session.q.slots){session.placed.push(+b.dataset.i);drawSeq();}
+  });
+  drawSeq();
+}
+function drawSeq(){
+  const s=session,q=s.q;
+  let h='';
+  for(let i=0;i<q.slots;i++){
+    const idx=s.placed[i],filled=idx!==undefined;
+    h+='<button type="button" class="slot'+(filled?' filled':'')+'" data-pos="'+i+'" aria-label="Kotak '+(i+1)+(filled?': '+q.items[idx].label:' kosong')+'">'+(filled?q.items[idx].label:'')+'</button>';
+    if(i<q.slots-1){const sp=sepFor(q,i);if(sp) h+='<span class="sep" aria-hidden="true">'+sp+'</span>';}
+  }
+  $('#slots').innerHTML=h;
+  $('#chips').innerHTML=q.items.map((it,i)=>'<button type="button" class="chip" data-i="'+i+'"'+(s.placed.indexOf(i)>=0?' disabled':'')+'>'+it.label+'</button>').join('');
+  $('#check').disabled=s.placed.length!==q.slots;
+}
+function submitSeq(){
+  const s=session,q=s.q;
+  if(s.done||s.placed.length!==q.slots) return;
+  s.done=true;
+  const vals=s.placed.map(i=>q.items[i].v);
+  const ok=vals.join('|')===q.solution.join('|');
+  document.querySelectorAll('#slots .slot').forEach(b=>{b.classList.add(ok?'ok':'bad');b.disabled=true;});
+  document.querySelectorAll('#chips .chip').forEach(b=>{b.disabled=true;});
+  finish(ok);
+}
+
+function renderInput(q,area){
+  area.innerHTML='<label class="alabel" for="ans">Jawabanmu</label><div class="ansrow">'+
+    (q.prefix?'<span class="affix">'+q.prefix+'</span>':'')+
+    '<input class="ansinput" id="ans" type="text" inputmode="numeric" autocomplete="off" placeholder="ketik angka" maxlength="9">'+
+    (q.suffix?'<span class="affix">'+q.suffix+'</span>':'')+'</div>';
+  $('#check').hidden=false;
+  const inp=$('#ans');
+  inp.addEventListener('input',()=>{$('#check').disabled=!/\d/.test(inp.value);});
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!$('#check').disabled){e.preventDefault();submitInput();}});
+}
+function submitInput(){
+  const s=session,q=s.q;
+  if(s.done) return;
+  const inp=$('#ans');
+  const val=Number(String(inp.value).replace(/[^\d]/g,''));
+  if(!/\d/.test(inp.value)) return;
+  s.done=true;
+  const ok=val===q.answer;
+  inp.disabled=true;inp.classList.add(ok?'ok':'bad');
+  finish(ok);
+}
+
+const PRAISE=['Tepat sekali!','Benar!','Hebat!','Mantap!','Jawabanmu benar!'];
+function finish(ok){
+  const s=session,q=s.q;
+  if(ok){s.streak++;s.correct++;s.score+=100+Math.min(50,(s.streak-1)*10);}
+  else{
+    s.streak=0;
+    const txt=(q.prompt+' '+(q.visual||'')).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+    s.missed.push({text:txt,ans:ansTextOf(q)});
+  }
+  $('#score').textContent=s.score;
+  setCombo();
+  const fb=$('#fb');
+  fb.className='fb '+(ok?'ok':'bad');fb.hidden=false;
+  fb.innerHTML='<strong class="fbt">'+(ok?pick(PRAISE):'Belum tepat.')+'</strong>'+
+    (ok?'':'<p>Jawaban yang benar: <b>'+ansTextOf(q)+'</b></p>')+'<p>'+q.explain+'</p>';
+  if(q.visualAfter) $('#qvisual').innerHTML=q.visualAfter;
+  $('#check').hidden=true;$('#reset').hidden=true;
+  const nx=$('#next');
+  nx.hidden=false;
+  nx.textContent=s.i<s.qs.length-1?'Lanjut':'Lihat hasil';
+  nx.focus({preventScroll:false});
+  beep(ok?[660,880]:[220,180]);
+}
+
+function next(){
+  const s=session;
+  if(s.i<s.qs.length-1){s.i++;renderQ();}
+  else showResult();
+}
+function showResult(){
+  const s=session,m=s.m,N=s.qs.length,pct=s.correct/N;
+  const stars=pct>=.9?3:pct>=.7?2:pct>=.5?1:0;
+  prog.stars[m.id]=Math.max(prog.stars[m.id]||0,stars);
+  prog.best[m.id]=Math.max(prog.best[m.id]||0,s.score);
+  saveProg();
+  show('result');
+  $('#rMission').textContent=m.name;
+  $('#rTitle').textContent=stars===3?'Luar biasa!':stars===2?'Bagus sekali!':stars===1?'Lumayan!':'Ayo coba lagi!';
+  $('#rStars').innerHTML=starsHTML(stars);
+  $('#rMsg').textContent=[
+    'Pelajari pembahasan soal yang salah, lalu coba lagi. Kamu pasti bisa.',
+    'Kamu sudah memahami sebagian besar materi. Ulangi untuk mendapat bintang lebih banyak.',
+    'Sedikit lagi bintang penuh. Cek soal yang masih salah di bawah.',
+    'Kamu benar-benar jagoan bilangan.'][stars];
+  $('#rCorrect').textContent=s.correct+' dari '+N;
+  $('#rScore').textContent=fmt(s.score);
+  $('#rBest').textContent=fmt(prog.best[m.id]);
+  const box=$('#rMissed');
+  if(s.missed.length){
+    box.innerHTML='<h3>Soal yang perlu diulang</h3><ul>'+s.missed.slice(0,6).map(x=>'<li>'+x.text+'<br>Jawaban benar: <b>'+x.ans+'</b></li>').join('')+'</ul>';
+  }else box.innerHTML='';
+  beep(stars>=2?[523,659,784,1047]:[392,330]);
+}
+
+function init(){
+  loadProg();
+  renderHome();
+  show('home');
+  $('#missions').addEventListener('click',e=>{const b=e.target.closest('.mcard');if(b) start(b.dataset.id);});
+  $('#next').addEventListener('click',next);
+  $('#check').addEventListener('click',()=>{if(session.q.kind==='seq') submitSeq();else submitInput();});
+  $('#reset').addEventListener('click',()=>{if(!session.done){session.placed=[];drawSeq();}});
+  $('#quit').addEventListener('click',()=>{renderHome();show('home');});
+  $('#toHome').addEventListener('click',()=>{renderHome();show('home');});
+  $('#again').addEventListener('click',()=>start(session.m.id));
+  document.querySelectorAll('.snd').forEach(b=>b.addEventListener('click',()=>{prog.sound=!prog.sound;saveProg();updSound();}));
+  let armed=false,timer=null;
+  $('#resetProg').addEventListener('click',e=>{
+    const b=e.currentTarget;
+    if(!armed){armed=true;b.textContent='Yakin? Klik lagi';timer=setTimeout(()=>{armed=false;b.textContent='Hapus progres';},3500);}
+    else{clearTimeout(timer);armed=false;b.textContent='Hapus progres';prog.stars={};prog.best={};saveProg();renderHome();}
+  });
+  document.addEventListener('keydown',e=>{
+    if(!session||$('#play').hidden||session.done||!session.q) return;
+    if(e.target&&e.target.tagName==='INPUT') return;
+    const q=session.q;
+    if(q.kind==='choice'){
+      const i='1234'.indexOf(e.key);const j='abcd'.indexOf(e.key.toLowerCase());
+      const k=i>=0?i:j;
+      if(k>=0&&k<q.options.length&&e.key.length===1) answerChoice(k);
+    }
+  });
+}
+init();
+
+})();
+</script>
+
+</body></html>
