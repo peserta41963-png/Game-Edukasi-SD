@@ -1,2 +1,2 @@
-# Game-Edukasi-SD
+# Game-Edukasi-SDN SEMOWO
 Game Edukasi SD
